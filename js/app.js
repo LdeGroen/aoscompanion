@@ -14,6 +14,7 @@ import { icon } from "./icons.js";
 import { openModal } from "./modelview.js";
 import { armyTotalsHtml } from "./armystats.js";
 import { openAllBattleplansModal } from "./battleplanview.js";
+import { loadDbUpdates, dbUpdatesBanner, renderDbUpdates } from "./dbupdates.js";
 
 const app = document.getElementById("app");
 
@@ -156,6 +157,8 @@ async function login(name, isAdmin) {
   migrateUserData(state.data);
   store.setSession(name, isAdmin);
   navigate("home");
+  // Database-updates en nieuwe factions op de achtergrond; de balk verschijnt zodra ze binnen zijn.
+  loadDbUpdates().then((s) => { if (s && state.screen === "home") render(); });
 }
 
 // Toernooi-slots en archief weer op één lijn brengen. Een gearchiveerde game die
@@ -267,6 +270,7 @@ function render() {
     case "database": return renderDatabase({ state, app, navigate, saveData, el, esc });
     case "archive": return renderArchive({ state, app, navigate, saveData, el, esc });
     case "stats": return renderStats({ state, app, navigate, saveData, el, esc });
+    case "dbupdates": return renderDbUpdates({ state, app, navigate, saveData, el, esc });
     case "tournament": return renderTournament({ state, app, navigate, saveData, el, esc });
     case "teamgames": return renderTeamGames({ state, app, navigate, saveData, el, esc });
   }
@@ -411,6 +415,9 @@ function renderHome() {
   header.querySelector("#btn-teams").addEventListener("click", () => navigate("teamgames", { teamOpenId: null }));
   header.querySelector("#btn-repo").addEventListener("click", () => window.open(REPO_URL, "_blank", "noopener"));
   if (state.user.isAdmin) header.querySelector("#btn-admin").addEventListener("click", () => navigate("admin"));
+
+  const dbBanner = dbUpdatesBanner(state, { el, esc, navigate: (s) => navigate(s, { dbUpdatesReturn: "home" }) });
+  if (dbBanner) app.appendChild(dbBanner);
 
   app.appendChild(el(`<h2>Mijn legers</h2>`));
 

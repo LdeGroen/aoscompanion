@@ -222,10 +222,12 @@ export function renderDatabase(ctx) {
     const header = el(`<div class="topbar">
       <span class="title">${icon("book", 18)} Database</span>
       <div style="display:flex;gap:6px">
+        <button class="small" id="btn-updates" title="Wat er automatisch uit Sigdex is bijgewerkt">${icon("list")} Updates</button>
         <button class="small" id="btn-refresh" title="Haal de nieuwste versie op (wist de lokale cache)">${icon("refresh")} Ververs</button>
         <button class="small" id="btn-back">${icon("back")} Terug</button>
       </div>
     </div>`);
+    header.querySelector("#btn-updates").addEventListener("click", () => { saveData(); navigate("dbupdates", { dbUpdatesReturn: "database" }); });
     header.querySelector("#btn-back").addEventListener("click", () => {
       saveData();
       navigate(backTarget, army ? { armyId: army.id } : {});

@@ -931,3 +931,20 @@ details.card > summary h3 { margin: 0; }
 .arch-armies .sub { color: var(--text-dim); font-size: 0.8rem; overflow-wrap: anywhere; }
 .arch-armies .vs { color: var(--text-dim); font-size: 0.78rem; font-style: italic; }
 .arch-armies .theirs { color: var(--text); overflow-wrap: anywhere; }
+
+/* --- Database-updates (js/dbupdates.js) --- */
+.db-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  margin: 10px 0; padding: 10px 12px; border-radius: 10px;
+  background: var(--bg-card-2); border: 1px solid var(--gold-dark); color: var(--text);
+}
+.db-banner > span { min-width: 0; overflow-wrap: anywhere; }
+.db-banner svg { color: var(--gold); vertical-align: -2px; }
+.db-error { border-color: var(--red); color: var(--red); }
+.db-pending.handwerk { border-left: 3px solid var(--text-dim); }
+.db-pending.wacht { border-left: 3px solid var(--gold); }
+.db-pending.mislukt { border-left: 3px solid var(--red); }
+.db-detail { margin-top: 6px; max-height: 420px; overflow: auto; font-size: 0.8rem; color: var(--text-dim); overflow-wrap: anywhere; }
+.db-detail .kop { margin-top: 8px; color: var(--gold); font-weight: bold; }
+.db-fac { margin-top: 6px; font-size: 0.85rem; overflow-wrap: anywhere; }
+.db-fac > div { color: var(--text-dim); padding-left: 10px; }

@@ -1034,6 +1034,45 @@ draai die controle dan opnieuw.
 
 ## Data-updates: werkwijze en scripts (`ko-import/`)
 
+> ⚠️ **BSData is offline (DMCA van Games Workshop, 12-11-2026)**: alle BSData-repo's zijn van GitHub
+> gehaald, `raw.githubusercontent.com/BSData/age-of-sigmar-4th/...` geeft 404. Alles wat hieronder
+> BSData leest (`refresh-<faction>.mjs`, `driver-aor.mjs`, `fix-enhancement-points.mjs`, de audits tegen
+> BSData) werkt niet meer. **Geen forks van die repo gebruiken** om de takedown te omzeilen. Nieuwe content
+> komt nu uit Sigdex' main-blob via `add-from-sigdex.mjs`.
+
+### Dagelijkse sync met Sigdex (`dbsync.mjs`, Luc 28-11-2026)
+Op de Pi (`~/ko-import`, cron van user `luc`): `30 4 * * * node dbsync.mjs check` en
+`*/5 * * * * node dbsync.mjs pending`. Logs per run in `~/ko-import/dbsync/runs/` (laatste 20),
+de Sigdex-stand van de vorige keer in `dbsync/basis.json`.
+- **Verschil = Sigdex gisteren vs Sigdex vandaag** (vingerafdruk per leger/unit/upgrades/lores/RoR/GHB),
+  níét Sigdex vs onze database. Zo blijven onze bewuste afwijkingen staan en neemt een nacht alleen
+  over wat er bij Sigdex echt veranderde. De bestaande sync-scripts doen het werk; ze krijgen via
+  `sigdex-local.mjs` een **delta-overlay** (alleen gewijzigde units/factions; `SIGDEX_MAIN` = vaste
+  kopie van de main-blob) en `ONLY_FACTIONS` + `ALLEEN_ECHT=1` (tekstverschillen in alleen
+  hoofdletters/apostroffen/streepjes/spaties tellen niet; Legends alleen met Sigdex-bron).
+- **Klein → automatisch**: punten, stats, wapens, abilities/teksten, keywords, wards, unitgrootte,
+  Legends, regiment-opties, nieuwe units (`add-from-sigdex MODE=units`), nieuwe battle traits/
+  formations/enhancements/lores + hun punten (`MODE=rules`), lores, RoR's, en de kopieën in opgeslagen
+  legers. Vooraf een regelarchief-snapshot van factions met punt- of unitwijzigingen.
+- **Groot → akkoord** in de app (scherm **Database-updates**, `js/dbupdates.js`; admin tikt
+  Doorvoeren/Afwijzen → blob `dbupdates-akkoord`, alleen geldig als `updatedBy` de admin is; `pending`
+  voert het binnen 5 min uit): nieuw battletome (andere publicatie, ≥ 4 nieuwe units of ≥ 40% gewijzigd;
+  `add-from-sigdex MODE=full` + alle syncs) en nieuwe faction (idem + blob `factionlist` die de app bij
+  het inloggen in `AOS_FACTIONS` zet). **Handwerk** (alleen melding): AoR nieuw/gewijzigd/verdwenen
+  (de AoR-importer las BSData), verdwenen of samengevoegde faction, GHB-wijziging.
+- **Status** in blob `dbupdates` (`lastCheck`, `lastChange`, `log`, `pending`, `lastError`); de app
+  toont een balk op het startscherm bij nieuwe wijzigingen (per gebruiker in localStorage onthouden)
+  of, voor de admin, bij items die op akkoord wachten. Knop "Updates" in het Database-scherm.
+- **Eerste keer**: `node dbsync.mjs baseline` legt de huidige Sigdex-stand vast en zet de
+  **achterstand** (Sigdex-main vs onze database: ~100 wapens/punten/teksten) als akkoord-item klaar.
+- `sigdex-main-overlay.mjs` zet main-teksten om naar de stijl van de openbare bestanden
+  (`^^KEYWORDS^^` in hoofdletters, `’`) en corrigeert bekende tikfouten (`KORRECTIES`: "Reaper' Blades",
+  "Anit-Infantry"). `FACTIONS=ALL` = alle hoofdlegers.
+- dbsync onthoudt welke `db.json.bak-*` zijn eigen runs maakten (`dbsync/backups.json`) en ruimt
+  alleen die na 30 dagen op.
+- Sigdex zet onder elk leger ook manifestations, "(2 Models)"-varianten en gedeelde helden (Kragnos);
+  `add-from-sigdex` slaat die over, net als Scourge-varianten (SoA blijft handwerk).
+
 ### Bronnen: BSData voor regels, Sigdex voor de rest
 - **BSData** (`github.com/BSData/age-of-sigmar-4th`, `.cat`-XML) is de basis voor warscrolls,
   regels, formations, enhancements en lores. Onze parsers (`parse-faction.mjs`,
