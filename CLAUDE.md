@@ -921,10 +921,22 @@ voor "toevoegen aan startscherm". Wijzig je het ontwerp, werk dan al deze varian
   de data van die gebruiker. Geen gevoelige data in legers opslaan dus.
 
 ## Schadecalculator (`js/damage.js` + `js/damagemath.js`)
-Knop **Schade** in de companion-topbar. Je koppelt één eigen unit aan één unit van de
-tegenstander (uit `game.opponent.models`), zodat save en ward automatisch uit dat doelwit
-komen; zonder doelwit-kaartje vul je save/ward zelf in. Keuzes staan in `game.dmgCalc` en
-synced dus mee binnen een potje.
+Knop **Schade** in de companion-topbar. Drie standen (`s.mode`, chips bovenin; Luc 28-11-2026):
+- **Jij → tegenstander** (`mine`): eigen unit (met enhancements via `effectiveModel`) tegen een
+  unit uit `game.opponent.models`;
+- **Tegenstander → jij** (`opp`, alleen als er tegenstander-kaartjes zijn): andersom; je eigen unit
+  als doelwit telt met enhancements (save/ward/health);
+- **Vrij** (`free`): per kant een army uit `AOS_FACTIONS` + een unit uit die faction-blob
+  (`loadFactionDb`, per sessie gecachet). Zonder eigen units is dit de enige stand.
+Save en ward komen uit het doelwit; "zelf invullen" kan altijd. `side("a"|"t")` geeft per stand
+lijst/sleutel/keuze. Keuzes staan in `game.dmgCalc` en syncen mee binnen een potje (zonder potje:
+rekenblad voor deze sessie).
+
+**Aantal modellen** wordt automatisch ingevuld: `modelCount` × 2 bij reinforced. Eigen unit:
+reinforced uit je lijst; tegenstander/vrij: vinkje "Reinforced" (`s.reinf[stand|unit]`, alleen bij
+`reinforceable`), omzetten wist de handmatige aantallen van die unit. Gekozen optiewapens
+(loadout → `w.count`) gaan van het basiswapen van dezelfde soort af. Zelf aanpassen kan nog steeds
+(`s.counts[stand|unit|wapen]`).
 
 `damagemath.js` is bewust DOM-vrij en los te testen met `ko-import/test-damage.mjs`
 (23 tests). Aannames, allemaal AoS 4e:
@@ -937,8 +949,8 @@ synced dus mee binnen een potje.
   ability verwijst (`⟝See …⟞`) geeft `unknown: true` — die wapens worden overgeslagen
   in plaats van geraden.
 
-⚠️ Warscrolls bevatten **geen unitgrootte**, dus attacks zijn per model: in de UI staat per
-wapen een `× modellen`-veld (standaard 1). Zolang dat zo is, is het aan de gebruiker.
+Attacks zijn per model; het `× modellen`-veld per wapen staat standaard op de unitgrootte (zie
+boven). Zonder `modelCount` (eigen kaartje) is dat 1 en staat er "grootte onbekend".
 
 Buffs staan **per wapen** (`s.buffs[kind|naam]`) — een charge-bonus geldt zelden voor je boog.
 Met "overnemen voor alle wapens" zet je ze in één klik gelijk; alleen de aanpassingen bij het

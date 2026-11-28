@@ -3,10 +3,14 @@ import { filterWeapons } from "./weaponoptions.js";
 import { openModal } from "./modelview.js";
 import { weaponDamage, num } from "./damagemath.js";
 import { icon } from "./icons.js";
+import { loadFactionDb } from "./sharedb.js";
+import { AOS_FACTIONS } from "./factions.js";
 
-// Gemiddelde-schadecalculator: koppel één van je eigen units aan één unit van je
-// tegenstander en zie hoeveel schade er gemiddeld doorheen komt. Save en ward
-// komen uit het gekozen doelwit, dus die hoef je niet op te zoeken.
+// Gemiddelde-schadecalculator in drie standen (`s.mode`):
+//  - "mine": één van je eigen units tegen een unit van je tegenstander (of zelf save/ward);
+//  - "opp":  een unit van je tegenstander tegen één van jouw units;
+//  - "free": een unit uit elke army in de database tegen een unit uit elke army.
+// Save, ward en health komen uit het gekozen doelwit, dus die hoef je niet op te zoeken.
 //
 // Buffs staan **per wapen** (`s.buffs[wapensleutel]`): een charge-bonus geldt vaak
 // wel voor je klauwen en niet voor je boog. Met "overnemen voor alle wapens" zet je
@@ -26,6 +30,7 @@ const STEPPERS = [
 
 const REROLLS = [["none", "geen"], ["ones", "1-en"], ["fails", "alles"]];
 const CRITS = [["none", "geen"], ["hits2", "2 hits"], ["autowound", "auto-wound"], ["mortal", "mortal"]];
+const MODES = [["mine", "Jij → tegenstander"], ["opp", "Tegenstander → jij"], ["free", "Vrij: alle armies"]];
 
 const fmt = (n, dec = 2) => (Number.isFinite(n) ? n.toFixed(dec).replace(".", ",") : "–");
 
@@ -40,40 +45,74 @@ const buffCount = (b) =>
 
 function defaults() {
   return {
-    attackerId: "",
-    targetName: "",
+    mode: "mine",
+    attackerId: "",    // mine: id van je eigen unit
+    targetName: "",    // mine: naam van de tegenstander-unit ("" = zelf invullen)
+    oppAttacker: "",   // opp: naam van de tegenstander-unit
+    myTargetId: "",    // opp: id van je eigen unit ("" = zelf invullen)
+    freeA: { faction: "", unit: "" }, // free: aanvaller
+    freeT: { faction: "", unit: "" }, // free: doelwit (unit "" = zelf invullen)
     manualSave: "4+",
     manualWard: "",
     scope: "both",   // ranged | melee | both
     off: {},         // wapensleutel -> uitgezet (true); standaard staat alles aan
-    counts: {},      // wapensleutel -> aantal modellen
+    counts: {},      // stand|unit|wapensleutel -> aantal modellen (alleen als je het zelf aanpast)
+    reinf: {},       // stand|unit -> reinforced (tegenstander/vrij)
     buffs: {},       // wapensleutel -> buffs
     saveMod: 0, rerollSaves: "none", noSave: false, wardOverride: "",
   };
+}
+
+// Unitgrootte: `modelCount` uit Sigdex (ontbreekt → 1), reinforced verdubbelt.
+const unitSize = (m) => (parseInt(m?.modelCount) || 1) * (m?.reinforced ? 2 : 1);
+
+// Faction-databases voor de vrije stand; één keer per sessie geladen (offline uit de cache).
+const factionCache = new Map();
+function factionModels(faction) {
+  if (!faction) return Promise.resolve([]);
+  if (!factionCache.has(faction)) {
+    factionCache.set(faction, loadFactionDb(faction)
+      .then(({ db }) => (db.models || [])
+        .filter((m) => (m.rangedAttacks || []).length || (m.meleeAttacks || []).length || m.save)
+        .sort((a, b) => a.name.localeCompare(b.name)))
+      .catch((e) => { factionCache.delete(faction); throw e; }));
+  }
+  return factionCache.get(faction);
 }
 
 export function openDamageCalculator({ army, game, el, esc, saveData }) {
   game.dmgCalc = { ...defaults(), ...(game.dmgCalc || {}) };
   const s = game.dmgCalc;
   s.buffs = s.buffs || {};
+  s.counts = s.counts || {};
+  s.reinf = s.reinf || {};
+  s.freeA = s.freeA || { faction: "", unit: "" };
+  s.freeT = s.freeT || { faction: "", unit: "" };
 
   const myModels = army.models || [];
   const enemies = game.opponent?.models || [];
-
-  if (!myModels.length) {
-    openModal(el(`<div><h2>Gemiddelde schade</h2><p class="empty">Dit leger heeft nog geen units.</p></div>`), el);
-    return;
+  const factions = Object.keys(AOS_FACTIONS);
+  // "Tegenstander → jij" alleen als er tegenstander-kaartjes zijn; zonder eigen units alleen vrij.
+  const modes = MODES.filter(([k]) => k === "free" || (myModels.length && (k === "mine" || enemies.length)));
+  if (!modes.some(([k]) => k === s.mode)) s.mode = modes[0][0];
+  if (!factions.includes(s.freeA.faction)) s.freeA = { faction: factions.includes(army.faction) ? army.faction : factions[0], unit: "" };
+  if (!factions.includes(s.freeT.faction)) {
+    const f = game.opponent?.faction;
+    s.freeT = { faction: factions.includes(f) ? f : s.freeA.faction, unit: "" };
   }
-  if (!s.attackerId || !myModels.some((m) => m.id === s.attackerId)) s.attackerId = myModels[0].id;
-  if (s.targetName && !enemies.some((m) => m.name === s.targetName)) s.targetName = "";
+  let freeAModels = [], freeTModels = [];
 
   const wrap = el(`<div class="dmg">
     <h2>${icon("dice", 20)} Gemiddelde schade</h2>
-    <p class="subtitle">Kies je unit en het doelwit; save en ward komen uit dat doelwit.</p>
+    <p class="subtitle">Kies wie aanvalt en het doelwit; save en ward komen uit dat doelwit.</p>
+    <div class="chips" data-mode></div>
 
-    <label>Jouw unit</label>
+    <div data-afac><label>Army van de aanvaller</label><select data-afacsel></select></div>
+    <label data-alabel>Aanvaller</label>
     <select data-attacker></select>
+    <div class="chips" data-attinfo></div>
 
+    <div data-tfac><label>Army van het doelwit</label><select data-tfacsel></select></div>
     <label>Doelwit</label>
     <select data-target></select>
     <div data-manual style="display:none">
@@ -98,13 +137,12 @@ export function openDamageCalculator({ army, game, el, esc, saveData }) {
 
   // ---------- keuzelijsten ----------
   const attackerSel = wrap.querySelector("[data-attacker]");
-  for (const m of myModels) {
-    attackerSel.appendChild(el(`<option value="${esc(m.id)}"${m.id === s.attackerId ? " selected" : ""}>${esc(m.name)}</option>`));
-  }
   const targetSel = wrap.querySelector("[data-target]");
-  targetSel.appendChild(el(`<option value=""${s.targetName ? "" : " selected"}>— zelf save/ward invullen —</option>`));
-  for (const m of enemies) {
-    targetSel.appendChild(el(`<option value="${esc(m.name)}"${m.name === s.targetName ? " selected" : ""}>${esc(m.name)}</option>`));
+  const afacSel = wrap.querySelector("[data-afacsel]");
+  const tfacSel = wrap.querySelector("[data-tfacsel]");
+  for (const f of factions) {
+    afacSel.appendChild(el(`<option value="${esc(f)}"${f === s.freeA.faction ? " selected" : ""}>${esc(f)}</option>`));
+    tfacSel.appendChild(el(`<option value="${esc(f)}"${f === s.freeT.faction ? " selected" : ""}>${esc(f)}</option>`));
   }
   const saveSel = wrap.querySelector("[data-save]");
   for (const v of ["2+", "3+", "4+", "5+", "6+", ""]) {
@@ -115,25 +153,74 @@ export function openDamageCalculator({ army, game, el, esc, saveData }) {
     wardSel.appendChild(el(`<option value="${v}"${v === s.manualWard ? " selected" : ""}>${v || "geen ward"}</option>`));
   }
 
-  const attacker = () => myModels.find((m) => m.id === s.attackerId) || myModels[0];
-  const targetModel = () => enemies.find((m) => m.name === s.targetName) || null;
+  // Per stand: welke lijst, de sleutel van een unit, waar de keuze staat en of het een eigen
+  // unit is (dan met enhancements verwerkt). Een doelwit mag ook "zelf invullen" zijn.
+  const own = (m) => effectiveModel(army, m).model;
+  const plain = (m) => m;
+  function side(which) {
+    const att = which === "a";
+    if (s.mode === "mine") return att
+      ? { list: myModels, key: (m) => m.id, get: () => s.attackerId, set: (v) => { s.attackerId = v; }, eff: own, manual: false }
+      : { list: enemies, key: (m) => m.name, get: () => s.targetName, set: (v) => { s.targetName = v; }, eff: plain, manual: true };
+    if (s.mode === "opp") return att
+      ? { list: enemies, key: (m) => m.name, get: () => s.oppAttacker, set: (v) => { s.oppAttacker = v; }, eff: plain, manual: false }
+      : { list: myModels, key: (m) => m.id, get: () => s.myTargetId, set: (v) => { s.myTargetId = v; }, eff: own, manual: true };
+    const o = att ? s.freeA : s.freeT;
+    return { list: att ? freeAModels : freeTModels, key: (m) => m.name, get: () => o.unit, set: (v) => { o.unit = v; }, eff: plain, manual: !att };
+  }
+  const pick = (which) => { const sd = side(which); return sd.list.find((m) => sd.key(m) === sd.get()) || null; };
+
+  function fillSelect(sel, which) {
+    const sd = side(which);
+    // Keuze die niet (meer) in de lijst staat → eerste unit, of "zelf invullen" bij een doelwit.
+    if (sd.get() && !sd.list.some((m) => sd.key(m) === sd.get())) sd.set("");
+    if (!sd.manual && !sd.get() && sd.list.length) sd.set(sd.key(sd.list[0]));
+    sel.innerHTML = "";
+    if (sd.manual) sel.appendChild(el(`<option value=""${sd.get() ? "" : " selected"}>— zelf save/ward invullen —</option>`));
+    else if (!sd.list.length) sel.appendChild(el(`<option value="">— geen units —</option>`));
+    for (const m of sd.list) {
+      const k = sd.key(m);
+      sel.appendChild(el(`<option value="${esc(k)}"${k === sd.get() ? " selected" : ""}>${esc(m.name)}</option>`));
+    }
+  }
+
+  const attacker = () => pick("a");
+  const targetModel = () => { const m = pick("t"); return m ? side("t").eff(m) : null; };
   const target = () => {
     const t = targetModel();
     return t ? { save: t.save, ward: t.ward, health: t.health, name: t.name }
              : { save: s.manualSave, ward: s.manualWard, health: 0, name: "doelwit" };
   };
 
-  // Wapens van de gekozen unit, met enhancements verwerkt en weapon-options gefilterd.
+  // Wapens van de gekozen unit, met enhancements verwerkt (eigen units) en weapon-options gefilterd.
   function weapons() {
     const m = attacker();
-    const M = effectiveModel(army, m).model;
+    if (!m) return [];
+    const M = side("a").eff(m);
     const ranged = filterWeapons(M.rangedAttacks || [], m).map((w) => ({ ...w, kind: "ranged" }));
     const melee = filterWeapons(M.meleeAttacks || [], m).map((w) => ({ ...w, kind: "melee" }));
+    // Gekozen optiewapens (`count` uit de loadout) vervangen het basiswapen van dezelfde soort:
+    // het basiswapen telt dan voor de rest van de unit ("1 op 5 ruilt zijn hamer voor een grandhammer").
+    for (const lijst of [ranged, melee]) {
+      const opt = lijst.filter((w) => w.count).reduce((a, w) => a + Number(w.count), 0);
+      if (opt) for (const w of lijst) if (!w.count) w.rest = opt;
+    }
     return s.scope === "ranged" ? ranged : s.scope === "melee" ? melee : [...ranged, ...melee];
   }
   const keyOf = (w) => w.kind + "|" + w.name;
   const isOn = (w) => !s.off[keyOf(w)];
-  const countOf = (w) => Math.max(1, Number(s.counts[keyOf(w)]) || 1);
+  // Reinforced: bij een eigen unit uit je lijst; bij de tegenstander en in de vrije stand een
+  // vinkje (`s.reinf[stand|unit]`), standaard wat het kaartje zegt.
+  const reinfKey = () => `${s.mode}|${attacker()?.name || ""}`;
+  const isReinforced = () => {
+    const m = attacker();
+    if (!m) return false;
+    if (s.mode === "mine") return !!m.reinforced;
+    return s.reinf[reinfKey()] ?? !!m.reinforced;
+  };
+  // Aantal modellen per unit+wapen; standaard de unitgrootte (bij een optiewapen het gekozen aantal).
+  const countKey = (w) => `${s.mode}|${attacker()?.name || ""}|${keyOf(w)}`;
+  const countOf = (w) => Math.max(1, Number(s.counts[countKey(w)]) || Number(w.count) || (unitSize({ ...attacker(), reinforced: isReinforced() }) - (w.rest || 0)));
   // Let op: het bestaande object wordt aangevuld, niet vervangen. De steppers en
   // chips houden een verwijzing naar dít object vast; zetten we er een kopie voor
   // in de plaats, dan schrijven ze in een losgeraakt object en verandert er niets.
@@ -227,7 +314,7 @@ export function openDamageCalculator({ army, game, el, esc, saveData }) {
         recalc();
       });
       row.querySelector('input[type="number"]').addEventListener("input", (e) => {
-        s.counts[key] = Math.max(1, Number(e.currentTarget.value) || 1);
+        s.counts[countKey(w)] = Math.max(1, Number(e.currentTarget.value) || 1);
         recalc();
       });
 
@@ -346,12 +433,77 @@ export function openDamageCalculator({ army, game, el, esc, saveData }) {
     }
   }
 
-  attackerSel.addEventListener("change", (e) => { s.attackerId = e.currentTarget.value; drawWeapons(); recalc(); });
-  targetSel.addEventListener("change", (e) => { s.targetName = e.currentTarget.value; recalc(); });
+  // Unitgrootte + reinforced van de aanvaller. Eigen unit: uit je lijst (alleen tonen);
+  // tegenstander/vrij: vinkje als de unit reinforced mag. Omzetten wist de handmatige aantallen
+  // van die unit, zodat ze de nieuwe unitgrootte volgen.
+  const attInfo = wrap.querySelector("[data-attinfo]");
+  function drawAttackerInfo() {
+    attInfo.innerHTML = "";
+    const m = attacker();
+    if (!m) return;
+    const n = unitSize({ ...m, reinforced: isReinforced() });
+    attInfo.appendChild(el(`<span class="chip tag">${n} model${n === 1 ? "" : "len"}${parseInt(m.modelCount) ? "" : " (grootte onbekend)"}</span>`));
+    if (s.mode === "mine") {
+      if (m.reinforced) attInfo.appendChild(el(`<span class="chip tag">Reinforced</span>`));
+      return;
+    }
+    if (!m.reinforceable && !m.reinforced) return;
+    const box = el(`<label class="dmg-check"><input type="checkbox"${isReinforced() ? " checked" : ""} /><span>Reinforced</span></label>`);
+    box.querySelector("input").addEventListener("change", (e) => {
+      s.reinf[reinfKey()] = e.currentTarget.checked;
+      const pre = reinfKey() + "|";
+      for (const k of Object.keys(s.counts)) if (k.startsWith(pre)) delete s.counts[k];
+      drawAll();
+    });
+    attInfo.appendChild(box);
+  }
+
+  // Stand kiezen
+  const modeBox = wrap.querySelector("[data-mode]");
+  for (const [key, label] of modes) {
+    const chip = el(`<button class="chip${s.mode === key ? " active" : ""}">${esc(label)}</button>`);
+    chip.addEventListener("click", async () => {
+      s.mode = key;
+      modeBox.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
+      chip.classList.add("active");
+      if (key === "free") await loadFree();
+      drawAll();
+    });
+    modeBox.appendChild(chip);
+  }
+  if (modes.length < 2) modeBox.style.display = "none";
+
+  // Vrije stand: faction-databases laden.
+  async function loadFree(which = "both") {
+    const zet = (sel, txt) => { sel.innerHTML = ""; sel.appendChild(el(`<option value="">${txt}</option>`)); };
+    try {
+      if (which !== "t") { zet(attackerSel, "laden…"); freeAModels = await factionModels(s.freeA.faction); }
+      if (which !== "a") { zet(targetSel, "laden…"); freeTModels = await factionModels(s.freeT.faction); }
+    } catch {
+      if (which !== "t") freeAModels = [];
+      if (which !== "a") freeTModels = [];
+    }
+  }
+
+  function drawAll() {
+    const free = s.mode === "free";
+    wrap.querySelector("[data-afac]").style.display = free ? "" : "none";
+    wrap.querySelector("[data-tfac]").style.display = free ? "" : "none";
+    wrap.querySelector("[data-alabel]").textContent = s.mode === "mine" ? "Jouw unit" : s.mode === "opp" ? "Unit van je tegenstander" : "Aanvaller";
+    fillSelect(attackerSel, "a");
+    fillSelect(targetSel, "t");
+    drawAttackerInfo();
+    drawWeapons();
+    recalc();
+  }
+
+  attackerSel.addEventListener("change", (e) => { side("a").set(e.currentTarget.value); drawAll(); });
+  targetSel.addEventListener("change", (e) => { side("t").set(e.currentTarget.value); recalc(); });
+  afacSel.addEventListener("change", async (e) => { s.freeA = { faction: e.currentTarget.value, unit: "" }; await loadFree("a"); drawAll(); });
+  tfacSel.addEventListener("change", async (e) => { s.freeT = { faction: e.currentTarget.value, unit: "" }; await loadFree("t"); drawAll(); });
   saveSel.addEventListener("change", (e) => { s.manualSave = e.currentTarget.value; recalc(); });
   wardSel.addEventListener("change", (e) => { s.manualWard = e.currentTarget.value; recalc(); });
 
-  drawWeapons();
-  recalc();
   openModal(wrap, el);
+  if (s.mode === "free") loadFree().then(drawAll); else drawAll();
 }
