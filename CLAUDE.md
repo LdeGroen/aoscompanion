@@ -1058,7 +1058,7 @@ de Sigdex-stand van de vorige keer in `dbsync/basis.json`.
   Doorvoeren/Afwijzen → blob `dbupdates-akkoord`, alleen geldig als `updatedBy` de admin is; `pending`
   voert het binnen 5 min uit): nieuw battletome (andere publicatie, ≥ 4 nieuwe units of ≥ 40% gewijzigd;
   `add-from-sigdex MODE=full` + alle syncs) en nieuwe faction (idem + blob `factionlist` die de app bij
-  het inloggen in `AOS_FACTIONS` zet). **Handwerk** (alleen melding): AoR nieuw/gewijzigd/verdwenen
+  het inloggen in `AOS_FACTIONS` zet). **Handwerk** (alleen melding): AoR nieuw/gewijzigd (behalve alleen enhancement-punten)/verdwenen
   (de AoR-importer las BSData), verdwenen of samengevoegde faction, GHB-wijziging.
 - **Status** in blob `dbupdates` (`lastCheck`, `lastChange`, `log`, `pending`, `lastError`); de app
   toont een balk op het startscherm bij nieuwe wijzigingen (per gebruiker in localStorage onthouden)
@@ -1076,7 +1076,9 @@ de Sigdex-stand van de vorige keer in `dbsync/basis.json`.
   (bij lores-/universal-hash). Daarna trekken `update-army-points` (units, enhancements op het model,
   `subfactionPoints`, spell/prayer/manifestationLore, `regiments[].ror`) en `update-army-gaps` de
   opgeslagen legers bij — die twee draaien altijd over **alle** factions, ook als alleen RoR of
-  universal lores veranderden. Niet automatisch: enhancement-punten van AoR's (AoR = handwerk).
+  universal lores veranderden. AoR-enhancements → `sync-aor-enhancement-points` (eigen vingerafdruk
+  `enhPts`/`upZonder` per AoR: alleen punten anders = automatisch, iets anders aan de AoR = handwerk);
+  `update-army-points` pakt bij `army.aor` de punten uit de AoR.
 - Sigdex zet onder elk leger ook manifestations, "(2 Models)"-varianten en gedeelde helden (Kragnos);
   `add-from-sigdex` slaat die over, net als Scourge-varianten (SoA blijft handwerk).
 
@@ -1145,6 +1147,7 @@ schrijft met 250 ms vertraging naar schijf.
 | `fix-unsourced-text.mjs` | Expliciete lijst: tikfouten in namen rechtzetten + tekst overnemen |
 | `rename-warscrolls-sigdex.mjs` | Warscrolls hernoemen naar de Sigdex-naam: vervangt elke exact gelijke string in alle aoscompanion-data (kaartje, regiment-opties, RoR/AoR, legers, lijst-momentopnames). Stopt als de nieuwe naam al bestaat |
 | `update-army-points.mjs` / `update-army-gaps.mjs` | Hetzelfde voor de kopieën in **opgeslagen legers** (points: units, enhancements, formation, lores, RoR) |
+| `sync-aor-enhancement-points.mjs` | Enhancement-punten van de Armies of Renown gelijk aan Sigdex (alleen punten van bestaande enhancements; voor dbsync) |
 | `sync-universal-lore-points.mjs` | Universal lore-punten gelijk aan `main.universal` van Sigdex (voor dbsync; vervangt de vaste lijst hierboven) |
 | `sigdex-main-overlay.mjs <map>` + `sigdex-local.mjs` | ⚠ De openbare `warscrolls.json`/`factions.json` lopen achter (nov 2026: nog Fyreslayers, geen Khazalite Holds). De overlay maakt een kopie waarin de facties uit `FACTIONS` (standaard Khazalite Holds) uit de actuele main-blob komen; de rest blijft byte-gelijk. Schrijft ook `sigdex-regiments.json` en `sigdex-formations.json` (voor `fix-regiment-options`/`sync-formation-text`). Draaien zonder de scripts aan te passen: `SIGDEX_DIR=<map> ONLY_FACTIONS="<faction>" node --import ./sigdex-local.mjs <script>.mjs` — `ONLY_FACTIONS` laat het script alleen die faction-blobs zien (back-ups blijven volledig) |
 | `refresh-khazalite.mjs` | Nieuwe faction Khazalite Holds uit BSData (kopie van `refresh-sob`), mét de SoA-varianten uit BSData (`soa:true`) |
