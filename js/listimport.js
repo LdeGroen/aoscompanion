@@ -76,6 +76,7 @@ export function parseListText(text, { factions = {} } = {}) {
       if (!current) { out.ignored.push(line); continue; }
       if (/^general$/i.test(b)) { current.general = true; continue; }
       if (/^reinforced$/i.test(b)) { current.reinforced = true; continue; }
+      if (!/[a-z0-9]/i.test(b)) continue; // lege opsommingsregels als "--" of "----"
       current.bullets.push(b);
       continue;
     }

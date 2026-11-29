@@ -183,7 +183,7 @@ export function listBlock(snap, { el, esc }) {
     const bits = [];
     if (u.general) bits.push("General");
     if (u.reinforced) bits.push("Reinforced");
-    for (const e of u.enhancements || []) bits.push(e);
+    for (const e of u.enhancements || []) if (/[a-z0-9]/i.test(e)) bits.push(e); // geen "--"-regels uit oude lijsten
     if (u.loadout) bits.push(u.loadout);
     return el(`<div class="listsnap-row">
       <span>${u.general ? icon("star") + " " : ""}${esc(u.name)}

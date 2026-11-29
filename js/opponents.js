@@ -101,15 +101,17 @@ function splitSnapshotGroups(snap, isHero) {
 export async function repairLegacyLists(data) {
   // Eerst de legers zelf (die herkennen een oud leger aan de groep "Regiment" in importedList).
   for (const a of data.opponentArmies || []) splitMergedRegiments(a);
+  // Een geplakte lijst draagt niet altijd zelf de faction (lijsten waarvan de faction-regel niet
+  // herkend werd); dan die van het potje of het leger.
   const snaps = [
-    ...(data.gameArchive || []).map((r) => r.opponentList),
-    ...(data.opponentArmies || []).map((a) => a.importedList),
-  ].filter(isLegacySnap);
+    ...(data.gameArchive || []).map((r) => [r.opponentList, r.opponent?.faction]),
+    ...(data.opponentArmies || []).map((a) => [a.importedList, a.faction]),
+  ].filter(([s]) => isLegacySnap(s));
   if (!snaps.length) return 0;
   const heroes = new Map(); // faction → Set(genormaliseerde namen van heroes)
   let fixed = 0;
-  for (const snap of snaps) {
-    const f = snap.faction;
+  for (const [snap, fac] of snaps) {
+    const f = snap.faction || fac;
     if (!f) continue;
     if (!heroes.has(f)) {
       try {
