@@ -723,7 +723,9 @@ faction-database (+ universal), elke "Regiment"-groep wordt een regiment met de 
 leider, General/Reinforced/enhancements uit de lijst. ⚠ Tot 29-11-2026 gaf `parseListText` elk
 regiment de groepsnaam "Regiment", waardoor alles na het General's Regiment samenviel; nu
 "Regiment 1", "Regiment 2", … Oude momentopnames met precies de groep "Regiment" worden bij het
-opbouwen gesplitst op elke hero (de leider staat in een export bovenaan zijn regiment). Daarna gedraagt het zich als een gewoon leger
+opbouwen gesplitst op elke hero (de leider staat in een export bovenaan zijn regiment). Legers die
+al met de fout waren opgebouwd, splitst `splitMergedRegiments` bij het openen op hun plek (eigen
+aanpassingen blijven staan; het regiment met de general blijft heel); eenmalig via `regimentsSplit`. Daarna gedraagt het zich als een gewoon leger
 in kijkversie en set-up (zonder Spelen). **Opnieuw opbouwen** wist de eigen versie. Een tegenstander-
 leger waarvan het archiefrecord weg is, blijft in de lijst staan.
 

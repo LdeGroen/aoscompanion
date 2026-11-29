@@ -46,11 +46,44 @@ export function opponentEntries(data) {
 
 const existingFor = (data, entry) => (data.opponentArmies || []).find((a) => (entry.armyId && a.id === entry.armyId) || (a.sourceKey && a.sourceKey === entry.key)) || null;
 
+// Tegenstander-legers die vóór 29-11-2026 zijn opgebouwd uit een lijst met de samengevoegde groep
+// "Regiment" (parser-bug) hebben al die units in één regiment. Op hun plek splitsen, zodat
+// eigen aanpassingen blijven staan: binnen een regiment met meer dan één hero begint elke
+// volgende hero (in volgorde van army.models) een nieuw regiment met zichzelf als leider.
+// Eén keer per leger (`regimentsSplit`). Geeft true als er iets veranderde.
+export function splitMergedRegiments(army) {
+  if (!army?.opponentArmy || army.regimentsSplit) return false;
+  army.regimentsSplit = true;
+  if (!(army.importedList?.groups || []).some((g) => g.title === "Regiment")) return true;
+  const isHero = (m) => /hero/i.test(m.type || "");
+  const models = army.models || [];
+  for (const reg of [...(army.regiments || [])]) {
+    if (reg.ror) continue;
+    const leden = models.filter((m) => m.regimentId === reg.id);
+    // Het General's Regiment laten we staan: daar hoort één leider en kunnen extra heroes in zitten.
+    if (leden.some((m) => m.isGeneral) || leden.filter(isHero).length < 2) continue;
+    let rid = reg.id, heeftLeider = false;
+    for (const m of leden) {
+      if (isHero(m) && heeftLeider) {
+        rid = uid();
+        army.regiments.push({ id: rid });
+        m.isLeader = true;
+      } else if (isHero(m) && !heeftLeider) {
+        m.isLeader = true; heeftLeider = true;
+      } else {
+        m.isLeader = false;
+      }
+      m.regimentId = rid;
+    }
+  }
+  return true;
+}
+
 // Het tegenstander-leger bij een regel: bestaand, of nu opgebouwd uit de geplakte lijst.
 export async function opponentArmyFor(data, entry) {
   data.opponentArmies = data.opponentArmies || [];
   const bestaand = existingFor(data, entry);
-  if (bestaand) return bestaand;
+  if (bestaand) { splitMergedRegiments(bestaand); return bestaand; }
 
   const list = entry.list;
   const army = {
@@ -60,7 +93,7 @@ export async function opponentArmyFor(data, entry) {
     models: [], regiments: [], enhancements: [], battleTactics: [],
     spellLore: null, manifestationLore: null, prayerLore: null,
     factionRules: [], subfactionRules: [], subfactionPoints: 0,
-    importedList: list || null, unresolved: [], dbDefaultsLoaded: true,
+    importedList: list || null, unresolved: [], dbDefaultsLoaded: true, regimentsSplit: true,
   };
 
   let db = null, uni = { models: [], lores: [] }, aor = null;
