@@ -7,7 +7,7 @@ import { renderCompanion } from "./companion.js";
 import { renderDatabase } from "./database.js";
 import { renderArchive } from "./archive.js";
 import { renderTournament } from "./tournament.js";
-import { renderTeamGames, reconcileTeamEvents } from "./teamgames.js";
+import { renderTeamGames, reconcileTeamEvents, repairTeamLists } from "./teamgames.js";
 import { REPO_URL } from "./armynotes.js";
 import { renderStats } from "./stats.js";
 import { icon } from "./icons.js";
@@ -217,6 +217,7 @@ function migrateUserData(data) {
   for (const rec of data.gameArchive || []) { fixList(rec.tactics); fixList(rec.enemyTactics); }
   if (reconcileTournaments(data)) changed = true;
   if (reconcileTeamEvents(data)) changed = true;
+  if (repairTeamLists(data)) changed = true;
   for (const t of data.tournaments || []) for (const g of t.games || []) { fixList(g.game?.tactics); fixList(g.game?.enemyTactics); }
   if (changed) saveData();
 }

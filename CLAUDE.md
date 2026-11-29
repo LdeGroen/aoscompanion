@@ -675,6 +675,9 @@ teamSize, notes, myTeam: {name, players}, …}]`.
 - **Speler** = `{id, name, faction, subfaction, armyName, isMe, armyId, listText, list}`. In je
   eigen team is één speler `isMe`, gekoppeld aan een van je legers. Een geplakte lijst wordt met
   `parseListText` ingelezen (vult faction/subfaction/legernaam aan als die leeg waren).
+  Lijsten van vóór de regiment-fix (groep precies "Regiment") leest `repairTeamLists` bij het
+  inloggen (`migrateUserData`) opnieuw in uit `listText`. Exact, want de tekst staat ernaast.
+  Zonder `listText` blijft de lijst ongemoeid.
 - **Slot** = `{id, name, armyId, opponentPlayerId, opponentName, battleplanId, game, done,
   archivedId}`. Spelen gaat via `state.tournamentRef = {kind: "team", eid, gid}`; companion
   haalt het slot op met `teamGameContext` en gebruikt dezelfde game-host als bij toernooien.

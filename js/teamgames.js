@@ -40,6 +40,28 @@ export function teamGameContext(data, ref) {
   return { ev, slot, oppTeam, player };
 }
 
+// Geplakte lijsten van vóór 29-11-2026 hebben alle regiments na het General's Regiment in één
+// groep "Regiment" (parser-bug, zie listimport.js). Team games bewaren de geplakte tekst ernaast,
+// dus die lezen we gewoon opnieuw in met de gerepareerde parser: exact, zonder te gokken.
+// Spelers (`listText` + `list`) en lopende potjes (`opponentListText` + `opponent.list`), waar
+// ze ook in het event staan. Draait bij het inloggen (migrateUserData in app.js); true als er iets
+// veranderde.
+export function repairTeamLists(data) {
+  const isLegacy = (snap) => (snap?.groups || []).some((g) => g.title === "Regiment");
+  const opnieuw = (text) => snapshotFromParsedList(parseListText(text, { factions: AOS_FACTIONS }));
+  let changed = false;
+  const seen = new Set();
+  const walk = (o) => {
+    if (!o || typeof o !== "object" || seen.has(o)) return;
+    seen.add(o);
+    if (isLegacy(o.list) && String(o.listText || "").trim()) { o.list = opnieuw(o.listText); changed = true; }
+    if (isLegacy(o.opponent?.list) && String(o.opponentListText || "").trim()) { o.opponent.list = opnieuw(o.opponentListText); changed = true; }
+    for (const v of Object.values(o)) walk(v);
+  };
+  walk(data?.teamEvents);
+  return changed;
+}
+
 // Het archief koppelt een record terug aan zijn slot via teamEventId + gameLabel.
 export function reconcileTeamEvents(data) {
   if (!data) return false;
