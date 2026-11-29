@@ -15,6 +15,8 @@ import { openModal } from "./modelview.js";
 import { armyTotalsHtml } from "./armystats.js";
 import { openAllBattleplansModal } from "./battleplanview.js";
 import { loadDbUpdates, dbUpdatesBanner, renderDbUpdates } from "./dbupdates.js";
+import { renderArmyView } from "./armyview.js";
+import { renderOpponents, opponentEntries } from "./opponents.js";
 
 const app = document.getElementById("app");
 
@@ -50,7 +52,7 @@ export function saveData() {
 // je op je scherm hebt aangepast). Zonder die basis wonnen lokale kopieën altijd, en
 // draaide een apparaat met oude gegevens elke serverupdate van een leger terug —
 // zo verdwenen op 08-10-2026 de modelaantallen uit 6 legers.
-const LIST_KEYS = ["armies", "gameArchive", "tournaments", "teamEvents", "modelLibrary"];
+const LIST_KEYS = ["armies", "gameArchive", "tournaments", "teamEvents", "modelLibrary", "opponentArmies"];
 let syncBase = null; // { [lijst]: Map(id → JSON) }
 function rememberBase(data) {
   syncBase = {};
@@ -265,6 +267,8 @@ function render() {
     case "login": return renderLogin();
     case "home": return renderHome();
     case "admin": return renderAdmin();
+    case "armyview": return renderArmyView({ state, app, navigate, saveData, el, esc });
+    case "opponents": return renderOpponents({ state, app, navigate, saveData, el, esc });
     case "setup": return renderSetup({ state, app, navigate, saveData, el, esc });
     case "companion": return renderCompanion({ state, app, navigate, saveData, el, esc });
     case "database": return renderDatabase({ state, app, navigate, saveData, el, esc });
@@ -391,12 +395,14 @@ function openGroupPicker(army) {
 }
 
 function renderHome() {
+  state.setupReturn = null; state.viewReturn = null;
   const header = el(`<div class="topbar">
     <span class="title">${icon("sword", 18)} AoS Companion</span>
     <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
       <button class="small" id="btn-tournament">${icon("trophy")} Toernooi</button>
       <button class="small" id="btn-teams">${icon("users")} Team games</button>
       <button class="small" id="btn-repo">${icon("book")} Army Repository</button>
+      <button class="small" id="btn-opps">${icon("shield")} Tegenstanders</button>
       <button class="small" id="btn-archive">${icon("flag")} Archief</button>
       <button class="small" id="btn-stats">${icon("chart")} Statistieken</button>
       <button class="small" id="btn-db">${icon("book")} Database</button>
@@ -409,6 +415,7 @@ function renderHome() {
   header.querySelector("#btn-logout").addEventListener("click", logout);
   header.querySelector("#btn-db").addEventListener("click", () => navigate("database", { armyId: null, dbReturn: "home" }));
   header.querySelector("#btn-bps").addEventListener("click", () => openAllBattleplansModal({ el, esc }));
+  header.querySelector("#btn-opps").addEventListener("click", () => navigate("opponents"));
   header.querySelector("#btn-archive").addEventListener("click", () => navigate("archive"));
   header.querySelector("#btn-stats").addEventListener("click", () => navigate("stats"));
   header.querySelector("#btn-tournament").addEventListener("click", () => navigate("tournament", { tournamentOpenId: null }));
@@ -429,7 +436,7 @@ function renderHome() {
   // de groepen (`army.group`, uitklapbaar) en als laatste de legers zonder groep.
   // Favoriet en groep staan op het leger zelf en syncen dus mee.
   const armyCard = (army) => {
-    const card = el(`<div class="card">
+    const card = el(`<div class="card clickable army-card" title="Bekijken: lijst, army rules en warscrolls">
       <div class="card-header">
         <div>
           <h3>${esc(army.name || "(naamloos)")}</h3>
@@ -445,6 +452,8 @@ function renderHome() {
         <button class="danger small" data-act="del">${icon("trash")} Verwijderen</button>
       </div>
     </div>`);
+    // Tik op het kaartje zelf (niet op een knop) → kijkversie.
+    card.addEventListener("click", (e) => { if (!e.target.closest("button")) navigate("armyview", { armyId: army.id, viewReturn: "home" }); });
     card.querySelector('[data-act="play"]').addEventListener("click", () => navigate("companion", { armyId: army.id, tournamentRef: null }));
     card.querySelector('[data-act="edit"]').addEventListener("click", () => navigate("setup", { armyId: army.id }));
     card.querySelector('[data-act="fav"]').addEventListener("click", () => {
@@ -518,6 +527,14 @@ function renderHome() {
     navigate("setup", { armyId: army.id });
   });
   app.appendChild(newBtn);
+
+  // Recente tegenstanders (opponents.js): zelfde soort lijst, uit het archief.
+  const nOpp = opponentEntries(state.data).length;
+  if (nOpp) {
+    const oppBtn = el(`<button class="bigbtn">${icon("shield")} Recente tegenstanders (${nOpp})</button>`);
+    oppBtn.addEventListener("click", () => navigate("opponents"));
+    app.appendChild(oppBtn);
+  }
 }
 
 function renderAdmin() {

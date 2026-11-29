@@ -2,7 +2,7 @@ import { AOS_FACTIONS, ENHANCEMENT_CATEGORIES, LORE_KINDS, MODEL_TYPES, groupByT
 import { modLabel } from "./enhancements.js";
 import { buildModelEditor, buildEnhancementEditor, buildRuleEditor, buildLoreEditor } from "./editors.js";
 import * as sharedb from "./sharedb.js";
-import { uid } from "./storage.js";
+import { uid, findArmy } from "./storage.js";
 import { icon } from "./icons.js";
 import { abilityBodyHtml } from "./abilityview.js";
 import { openModal, buildModelPopupContent } from "./modelview.js";
@@ -15,7 +15,7 @@ import { loadGamedata, saveGamedata, scoringOptionsFor } from "./battleplans.js"
 // wie het item deelde, of de superadmin.
 export function renderDatabase(ctx) {
   const { state, app, navigate, saveData, el, esc } = ctx;
-  const army = state.armyId ? state.data.armies.find((a) => a.id === state.armyId) : null;
+  const army = findArmy(state.data, state.armyId);
   const backTarget = state.dbReturn || (army ? "setup" : "home");
   const user = state.user;
 

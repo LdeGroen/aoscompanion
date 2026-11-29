@@ -90,3 +90,10 @@ export function saveUserData(name, data) {
 export function uid() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
+
+// Een leger opzoeken: je eigen legers of de legers van tegenstanders (`opponentArmies`, zie
+// opponents.js). Die laatste gebruiken dezelfde set-up en kijkversie.
+export function findArmy(data, id) {
+  if (!data || !id) return null;
+  return (data.armies || []).find((a) => a.id === id) || (data.opponentArmies || []).find((a) => a.id === id) || null;
+}

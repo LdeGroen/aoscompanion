@@ -624,7 +624,8 @@ lore-soorten, faction- en subfaction-rules; RoR had die al). Toevoegen pusht een
 en opent de editor; **annuleren** van een nog-naamloze entry haalt hem weer weg (`cancelEdit`).
 
 ## Set-up: lijst exporteren + battle tactic cards
-- **Exporteren** (knop in de set-up-topbar, `showExport`/`buildExportText` in setup.js): genereert
+- **Exporteren** (knop in de set-up-topbar en in de kijkversie; `showExport`/`buildExportText` in
+  **`js/armyexport.js`**, sinds 29-11-2026 los van setup.js, met ook `armyPoints`): genereert
   de lijst als platte tekst in GW-app-stijl en toont die in een modal met een **"Kopieer naar
   klembord"**-knop (`navigator.clipboard.writeText`, met textarea-select + `execCommand`-fallback).
   Formaat: `"<naam> <punten>/2000 pts"`, dan faction, battle formation (`army.aor || army.subfaction`),
@@ -696,6 +697,32 @@ groepen alfabetisch als uitklapbare `details.army-group`, dan **Overige legers**
 een groep zetten of eruit halen gaat via de knop **Groep** (`openGroupPicker`); het potlood in
 de groepskop hernoemt de groep (leeg = groep opheffen, legers blijven). Welke groepen
 ingeklapt zijn is een apparaat-voorkeur in `localStorage["aoscomp_home_groups_closed"]`.
+
+## Kijkversie van een leger (`js/armyview.js`, route `armyview`; Luc 29-11-2026)
+Tik op een legerkaartje op home (niet op een knop; `e.target.closest("button")`) → read-only
+overzicht: kop (punten, units/models/wounds, lores, battle tactics, knoppen Spelen/Set-up), de
+**lijst** (`listBlock(buildListSnapshot(army))`), **army rules** (battle traits of AoR-regels +
+battle formation) en **alle warscrolls** (elk kaartje één keer, inklapbaar, inhoud pas bij openen
+via `buildModelPopupContent` met `army`, dus met enhancements). Topbar = de naslagknoppen van
+`createArmyMenus` zonder potje + Exporteren + terug. Terug gaat naar `state.viewReturn`
+("home" of "opponents"). Set-up vanuit de kijkversie zet `state.setupReturn = "armyview"`; de set-up
+gaat terug naar `state.setupReturn || "home"` (renderHome wist beide). Leger opzoeken gaat overal
+via `findArmy(data, id)` (storage.js): eigen legers én tegenstander-legers.
+
+## Recente tegenstanders (`js/opponents.js`, route `opponents`; Luc 29-11-2026)
+Knop **Tegenstanders** in de home-topbar en een knop onderaan home. `opponentEntries(data)` leidt
+de lijst af uit `gameArchive` (records met faction of `opponentList`): één regel per
+tegenstandernaam + faction + lijst-fingerprint, nieuwste eerst, met aantal potjes en W/L/D
+(`resultLabel`). De **geïmporteerde lijst** staat uitgeklapt op de kaart (`listBlock`).
+**Bekijken/Bewerken** roept `opponentArmyFor` aan: bestaat er nog geen leger voor die regel, dan
+wordt het opgebouwd in **`data.opponentArmies`** (in `LIST_KEYS`, synct mee; níét in `armies`, dus
+niet in toernooien/statistieken/home) met `opponentArmy: true`, `sourceKey` (= regelsleutel),
+`opponentName`, `importedList` en `unresolved` (namen die niet in de database staan): faction
+rules/formation/AoR-regels en lores zoals de set-up ze zet, units via `resolveList` uit de huidige
+faction-database (+ universal), elke "Regiment"-groep wordt een regiment met de eerste hero als
+leider, General/Reinforced/enhancements uit de lijst. Daarna gedraagt het zich als een gewoon leger
+in kijkversie en set-up (zonder Spelen). **Opnieuw opbouwen** wist de eigen versie. Een tegenstander-
+leger waarvan het archiefrecord weg is, blijft in de lijst staan.
 
 ## Units, models en wounds per leger (`js/armystats.js`)
 `armyTotals(army)` telt units, models (`modelCount` × 2 bij reinforced) en wounds (models ×

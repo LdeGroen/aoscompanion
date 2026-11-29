@@ -5,17 +5,21 @@ import { hasWeaponOptions, groupKey, effectiveMax, groupBudget, groupUsed, loado
 import { openModal, buildModelPopupContent } from "./modelview.js";
 import { loadGamedata } from "./battleplans.js";
 import * as sharedb from "./sharedb.js";
-import { uid } from "./storage.js";
+import { uid, findArmy } from "./storage.js";
 import { icon } from "./icons.js";
 import { abilityBodyHtml, cpAbilitiesHtml } from "./abilityview.js";
 import { createArmyMenus } from "./armymenus.js";
 import { armyTotalsHtml } from "./armystats.js";
+import { showExport as exportArmyList } from "./armyexport.js";
 
 // Set-up mode: leger samenstellen, models invoeren, enhancements, lores en faction rules.
 export function renderSetup(ctx) {
   const { state, app, navigate, saveData, el, esc } = ctx;
-  const army = state.data.armies.find((a) => a.id === state.armyId);
+  const army = findArmy(state.data, state.armyId);
   if (!army) return navigate("home");
+  // Terug naar waar je vandaan kwam: de kijkversie, de tegenstanders of (standaard) je legers.
+  const goBack = () => { saveData(); navigate(state.setupReturn || "home"); };
+  const backLabel = state.setupReturn === "armyview" ? "Terug" : state.setupReturn === "opponents" ? "Tegenstanders" : "Mijn legers";
 
   // Migratie voor data van vóór deze features
   for (const m of army.models) {
@@ -999,79 +1003,8 @@ export function renderSetup(ctx) {
     wrap.appendChild(done);
   }
 
-  // ===================== Lijst exporteren =====================
-  function dropCount() {
-    const regs = army.regiments.length; // elk regiment + RoR = 1 drop
-    const aux = army.models.filter((m) => !m.regimentId && !m.isLeader && !FREE_TYPES.has(m.type) && !m.fromTerrain).length;
-    return regs + aux;
-  }
-  // Punten apart zichtbaar: de unit met alleen zijn eigen punten, een enhancement (of lore,
-  // formation) die punten kost met zijn eigen bedrag erachter. Het totaal bovenaan telt alles.
-  const ptsSuffix = (p) => ((parseInt(p) || 0) > 0 ? ` (${parseInt(p)})` : "");
-  function unitExportLines(m) {
-    const out = [`${m.name} (${Math.max(0, pointsOf(m) - enhPoints(m))})`];
-    if (m.isGeneral) out.push(" • General");
-    if (m.reinforced) out.push(" • Reinforced");
-    for (const e of (m.enhancements || [])) out.push(` • ${e.name}${ptsSuffix(e.points)}`);
-    const wl = loadoutSummary(m);
-    if (wl) out.push(` • ${wl}`);
-    return out;
-  }
-  function buildExportText() {
-    const L = [];
-    L.push(`${army.name || "(naamloos)"} ${totalPoints()}/${POINTS_LIMIT} pts`);
-    L.push("");
-    if (army.faction) L.push(army.faction);
-    const formation = army.aor || army.subfaction;
-    if (formation) L.push(`${formation}${army.aor ? "" : ptsSuffix(subfactionPoints())}`);
-    L.push(`Drops: ${dropCount()}`);
-    if (army.spellLore?.name) L.push(`Spell Lore - ${army.spellLore.name}${ptsSuffix(army.spellLore.points)}`);
-    if (army.prayerLore?.name) L.push(`Prayer Lore - ${army.prayerLore.name}${ptsSuffix(army.prayerLore.points)}`);
-    if (army.manifestationLore?.name) L.push(`Manifestation Lore - ${army.manifestationLore.name}${ptsSuffix(army.manifestationLore.points)}`);
-    if ((army.battleTactics || []).length) { L.push(""); L.push(`Battle Tactic Cards: ${army.battleTactics.join(", ")}`); }
-
-    // Regiments: generals regiment eerst, daarna genummerd
-    const generalRid = (army.models.find((m) => m.isGeneral) || {}).regimentId;
-    const regs = army.regiments.filter((r) => !r.ror).sort((a, b) => (a.id === generalRid ? -1 : 0) - (b.id === generalRid ? -1 : 0));
-    let regNo = 0;
-    for (const reg of regs) {
-      L.push("");
-      L.push(reg.id === generalRid ? "General's Regiment" : `Regiment ${++regNo}`);
-      const inReg = army.models.filter((m) => m.regimentId === reg.id);
-      const ordered = [...inReg.filter((m) => m.isLeader), ...inReg.filter((m) => !m.isLeader)];
-      for (const m of ordered) L.push(...unitExportLines(m));
-    }
-    // Auxiliary units
-    const aux = army.models.filter((m) => !m.regimentId && !m.isLeader && !FREE_TYPES.has(m.type) && !m.fromTerrain);
-    if (aux.length) { L.push(""); L.push("Auxiliary Units"); for (const m of aux) L.push(...unitExportLines(m)); }
-    // Regiments of Renown
-    for (const reg of army.regiments.filter((r) => r.ror)) {
-      L.push(""); L.push("Regiment of Renown");
-      L.push(`${reg.ror.name} (${parseInt(reg.ror.points) || 0})`);
-      for (const m of army.models.filter((x) => x.regimentId === reg.id)) L.push(` • ${m.name}`);
-    }
-    // Faction terrain
-    const terrain = army.models.filter((m) => m.type === "Faction terrain");
-    if (terrain.length) { L.push(""); L.push("Faction Terrain"); for (const t of terrain) L.push(pointsOf(t) > 0 ? `${t.name} (${pointsOf(t)})` : t.name); }
-    return L.join("\n");
-  }
-  function showExport() {
-    const text = buildExportText();
-    const wrap = el(`<div><h2>${icon("copy")} Lijst exporteren</h2>
-      <p class="subtitle">Kopieer de tekst en plak hem waar je wilt.</p>
-      <textarea readonly style="width:100%;min-height:320px;font-family:monospace;font-size:0.8rem;white-space:pre"></textarea>
-      <div class="btnrow"></div></div>`);
-    const ta = wrap.querySelector("textarea"); ta.value = text;
-    const overlay = openModal(wrap, el);
-    const copyBtn = el(`<button class="primary bigbtn">${icon("copy")} Kopieer naar klembord</button>`);
-    copyBtn.addEventListener("click", async () => {
-      let ok = false;
-      try { await navigator.clipboard.writeText(text); ok = true; } catch { ta.focus(); ta.select(); try { ok = document.execCommand("copy"); } catch {} }
-      copyBtn.innerHTML = ok ? `${icon("check")} Gekopieerd!` : `${icon("copy")} Kopiëren mislukt — selecteer handmatig`;
-      setTimeout(() => { copyBtn.innerHTML = `${icon("copy")} Kopieer naar klembord`; }, 2000);
-    });
-    wrap.querySelector(".btnrow").appendChild(copyBtn);
-  }
+  // ===================== Lijst exporteren (armyexport.js) =====================
+  const showExport = () => exportArmyList(army, { el });
 
   // ===================== Leger-overzicht =====================
   function renderArmyOverview() {
@@ -1086,7 +1019,7 @@ export function renderSetup(ctx) {
         ${game ? `<button class="small" id="btn-endgame">${icon("flag")} Einde spel</button>` : ""}
         <button class="small" id="btn-export">${icon("share")} Exporteren</button>
         <button class="small" id="btn-db">${icon("book")} Database</button>
-        <button class="small" id="btn-back">${icon("back")} Mijn legers</button>
+        <button class="small" id="btn-back">${icon("back")} ${backLabel}</button>
       </div>
     </div>`);
     menus.wireButtons(header);
@@ -1096,7 +1029,7 @@ export function renderSetup(ctx) {
       saveData();
       rerender();
     });
-    header.querySelector("#btn-back").addEventListener("click", () => { saveData(); navigate("home"); });
+    header.querySelector("#btn-back").addEventListener("click", goBack);
     header.querySelector("#btn-db").addEventListener("click", () => { saveData(); navigate("database", { armyId: army.id, dbReturn: "setup" }); });
     header.querySelector("#btn-export").addEventListener("click", showExport);
     app.appendChild(header);
@@ -1219,8 +1152,8 @@ export function renderSetup(ctx) {
     renderRulesSection("Faction rules", army.factionRules, false);
     renderRulesSection("Subfaction rules", army.subfactionRules, true);
 
-    const done = el(`<button class="primary bigbtn">${icon("check")} Klaar — terug naar mijn legers</button>`);
-    done.addEventListener("click", () => { saveData(); navigate("home"); });
+    const done = el(`<button class="primary bigbtn">${icon("check")} Klaar — ${backLabel === "Terug" ? "terug" : "terug naar " + backLabel.toLowerCase()}</button>`);
+    done.addEventListener("click", goBack);
     app.appendChild(done);
   }
 
