@@ -19,7 +19,7 @@ export function renderSetup(ctx) {
   if (!army) return navigate("home");
   // Terug naar waar je vandaan kwam: de kijkversie, de tegenstanders of (standaard) je legers.
   const goBack = () => { saveData(); navigate(state.setupReturn || "home"); };
-  const backLabel = state.setupReturn === "armyview" ? "Terug" : state.setupReturn === "opponents" ? "Tegenstanders" : "Mijn legers";
+  const backLabel = state.setupReturn === "armyview" ? "Terug" : state.setupReturn === "opponents" ? "Tegenstanders" : state.setupReturn === "inspiration" ? "Inspiratielijsten" : "Mijn legers";
 
   // Migratie voor data van vóór deze features
   for (const m of army.models) {

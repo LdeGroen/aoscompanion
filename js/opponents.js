@@ -133,12 +133,25 @@ export async function opponentArmyFor(data, entry) {
   const bestaand = existingFor(data, entry);
   if (bestaand) { splitMergedRegiments(bestaand); return bestaand; }
 
-  const list = entry.list;
+  const army = await buildArmyFromList(entry.list, {
+    opponentArmy: true, sourceKey: entry.key, opponentName: entry.name,
+    name: entry.list?.army || `Leger van ${entry.name}`,
+    faction: entry.faction, subfaction: entry.subfaction, aor: entry.aor,
+  });
+  data.opponentArmies.push(army);
+  return army;
+}
+
+// Een leger opbouwen uit een lijst-momentopname (snapshotFromParsedList) met de kaartjes uit de
+// huidige database. Gedeeld door tegenstanders en inspiratielijsten (inspiration.js).
+// meta: velden voor het leger (name, faction, subfaction, aor, en markeringen als opponentArmy).
+export async function buildArmyFromList(list, meta = {}) {
   const army = {
-    id: uid(), opponentArmy: true, sourceKey: entry.key, createdAt: new Date().toISOString(),
-    opponentName: entry.name, name: list?.army || `Leger van ${entry.name}`,
-    faction: entry.faction || Object.keys(AOS_FACTIONS)[0], subfaction: entry.subfaction || "", aor: entry.aor || "",
-    models: [], regiments: [], enhancements: [], battleTactics: [],
+    id: uid(), createdAt: new Date().toISOString(), ...meta,
+    name: meta.name || list?.army || "Geïmporteerd leger",
+    faction: meta.faction || list?.faction || Object.keys(AOS_FACTIONS)[0],
+    subfaction: meta.aor ? "" : (meta.subfaction || ""), aor: meta.aor || "",
+    models: [], regiments: [], enhancements: [], battleTactics: [...(list?.battleTactics || [])],
     spellLore: null, manifestationLore: null, prayerLore: null,
     factionRules: [], subfactionRules: [], subfactionPoints: 0,
     importedList: list || null, unresolved: [], dbDefaultsLoaded: true, regimentsSplit: true,
@@ -212,8 +225,22 @@ export async function opponentArmyFor(data, entry) {
       army.models.push(mc);
     }
   }
-  data.opponentArmies.push(army);
   return army;
+}
+
+// Een kopie bij je eigen legers (Luc, 29-11-2026): vanuit een tegenstander of inspiratielijst.
+// Alles nieuw (id's van leger, regiments en units), zonder de markeringen van de bron.
+export function copyToMyArmies(data, src) {
+  const a = JSON.parse(JSON.stringify(src));
+  for (const k of ["opponentArmy", "inspiration", "sourceKey", "opponentName", "importedList", "unresolved", "regimentsSplit", "source", "createdAt", "game", "favorite", "group"]) delete a[k];
+  a.id = uid();
+  const rids = new Map();
+  a.regiments = (a.regiments || []).map((r) => { const id = uid(); rids.set(r.id, id); return { ...r, id }; });
+  for (const m of a.models || []) { m.id = uid(); if (m.regimentId) m.regimentId = rids.get(m.regimentId) || ""; }
+  a.dbDefaultsLoaded = true;
+  data.armies = data.armies || [];
+  data.armies.push(a);
+  return a;
 }
 
 export function renderOpponents(ctx) {
@@ -263,6 +290,7 @@ export function renderOpponents(ctx) {
       <div class="btnrow">
         <button class="primary" data-act="view">${icon("book")} Bekijken</button>
         <button data-act="edit">${icon("edit")} Bewerken</button>
+        <button data-act="copy" title="Kopie bij je eigen legers zetten">${icon("copy")} Naar mijn legers</button>
         ${army && e.games.length ? `<button class="small danger" data-act="reset" title="Je aanpassingen weggooien; bij openen wordt het leger opnieuw uit de lijst opgebouwd">${icon("undo")} Opnieuw opbouwen</button>` : ""}
       </div>
     </div>`);
@@ -276,6 +304,16 @@ export function renderOpponents(ctx) {
     }
     card.querySelector('[data-act="view"]').addEventListener("click", (ev) => open(e, "armyview", ev.currentTarget));
     card.querySelector('[data-act="edit"]').addEventListener("click", (ev) => open(e, "setup", ev.currentTarget));
+    card.querySelector('[data-act="copy"]').addEventListener("click", async (ev) => {
+      const knop = ev.currentTarget;
+      knop.disabled = true;
+      try {
+        const src = await opponentArmyFor(state.data, e);
+        const mijn = copyToMyArmies(state.data, src);
+        saveData();
+        navigate("setup", { armyId: mijn.id, setupReturn: "home" });
+      } catch (err) { knop.disabled = false; alert("Kopiëren mislukt: " + err.message); }
+    });
     card.querySelector('[data-act="reset"]')?.addEventListener("click", () => {
       if (!confirm(`Je aanpassingen aan het leger van ${e.name} weggooien? Het wordt bij openen opnieuw uit de lijst opgebouwd.`)) return;
       state.data.opponentArmies = (state.data.opponentArmies || []).filter((a) => a.id !== army.id);

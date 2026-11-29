@@ -49,6 +49,7 @@ const SHELL = [
   "js/armyview.js",
   "js/dbupdates.js",
   "js/opponents.js",
+  "js/inspiration.js",
   "js/rulesarchive.js",
   "icons/favicon.svg",
   "icons/favicon-32.png",

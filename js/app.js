@@ -17,6 +17,7 @@ import { openAllBattleplansModal } from "./battleplanview.js";
 import { loadDbUpdates, dbUpdatesBanner, renderDbUpdates } from "./dbupdates.js";
 import { renderArmyView } from "./armyview.js";
 import { renderOpponents, opponentEntries } from "./opponents.js";
+import { renderInspiration } from "./inspiration.js";
 
 const app = document.getElementById("app");
 
@@ -52,7 +53,7 @@ export function saveData() {
 // je op je scherm hebt aangepast). Zonder die basis wonnen lokale kopieën altijd, en
 // draaide een apparaat met oude gegevens elke serverupdate van een leger terug —
 // zo verdwenen op 08-10-2026 de modelaantallen uit 6 legers.
-const LIST_KEYS = ["armies", "gameArchive", "tournaments", "teamEvents", "modelLibrary", "opponentArmies"];
+const LIST_KEYS = ["armies", "gameArchive", "tournaments", "teamEvents", "modelLibrary", "opponentArmies", "inspirationArmies"];
 let syncBase = null; // { [lijst]: Map(id → JSON) }
 function rememberBase(data) {
   syncBase = {};
@@ -269,6 +270,7 @@ function render() {
     case "admin": return renderAdmin();
     case "armyview": return renderArmyView({ state, app, navigate, saveData, el, esc });
     case "opponents": return renderOpponents({ state, app, navigate, saveData, el, esc });
+    case "inspiration": return renderInspiration({ state, app, navigate, saveData, el, esc });
     case "setup": return renderSetup({ state, app, navigate, saveData, el, esc });
     case "companion": return renderCompanion({ state, app, navigate, saveData, el, esc });
     case "database": return renderDatabase({ state, app, navigate, saveData, el, esc });
@@ -402,7 +404,6 @@ function renderHome() {
       <button class="small" id="btn-tournament">${icon("trophy")} Toernooi</button>
       <button class="small" id="btn-teams">${icon("users")} Team games</button>
       <button class="small" id="btn-repo">${icon("book")} Army Repository</button>
-      <button class="small" id="btn-opps">${icon("shield")} Tegenstanders</button>
       <button class="small" id="btn-archive">${icon("flag")} Archief</button>
       <button class="small" id="btn-stats">${icon("chart")} Statistieken</button>
       <button class="small" id="btn-db">${icon("book")} Database</button>
@@ -415,7 +416,6 @@ function renderHome() {
   header.querySelector("#btn-logout").addEventListener("click", logout);
   header.querySelector("#btn-db").addEventListener("click", () => navigate("database", { armyId: null, dbReturn: "home" }));
   header.querySelector("#btn-bps").addEventListener("click", () => openAllBattleplansModal({ el, esc }));
-  header.querySelector("#btn-opps").addEventListener("click", () => navigate("opponents"));
   header.querySelector("#btn-archive").addEventListener("click", () => navigate("archive"));
   header.querySelector("#btn-stats").addEventListener("click", () => navigate("stats"));
   header.querySelector("#btn-tournament").addEventListener("click", () => navigate("tournament", { tournamentOpenId: null }));
@@ -425,6 +425,17 @@ function renderHome() {
 
   const dbBanner = dbUpdatesBanner(state, { el, esc, navigate: (s) => navigate(s, { dbUpdatesReturn: "home" }) });
   if (dbBanner) app.appendChild(dbBanner);
+
+  // Andere lijsten (bovenaan, Luc 29-11-2026): recente tegenstanders (opponents.js, uit het
+  // archief) en inspiratielijsten (inspiration.js, zelf geplakt).
+  const nOpp = opponentEntries(state.data).length;
+  const nInsp = (state.data.inspirationArmies || []).length;
+  const andere = el(`<div class="home-lists">
+    <button class="bigbtn" data-go="opponents">${icon("shield")} Recente tegenstanders${nOpp ? ` (${nOpp})` : ""}</button>
+    <button class="bigbtn" data-go="inspiration">${icon("star")} Inspiratielijsten${nInsp ? ` (${nInsp})` : ""}</button>
+  </div>`);
+  for (const b of andere.querySelectorAll("[data-go]")) b.addEventListener("click", () => navigate(b.dataset.go));
+  app.appendChild(andere);
 
   app.appendChild(el(`<h2>Mijn legers</h2>`));
 
@@ -527,14 +538,6 @@ function renderHome() {
     navigate("setup", { armyId: army.id });
   });
   app.appendChild(newBtn);
-
-  // Recente tegenstanders (opponents.js): zelfde soort lijst, uit het archief.
-  const nOpp = opponentEntries(state.data).length;
-  if (nOpp) {
-    const oppBtn = el(`<button class="bigbtn">${icon("shield")} Recente tegenstanders (${nOpp})</button>`);
-    oppBtn.addEventListener("click", () => navigate("opponents"));
-    app.appendChild(oppBtn);
-  }
 }
 
 function renderAdmin() {

@@ -92,8 +92,12 @@ export function uid() {
 }
 
 // Een leger opzoeken: je eigen legers of de legers van tegenstanders (`opponentArmies`, zie
-// opponents.js). Die laatste gebruiken dezelfde set-up en kijkversie.
+// opponents.js) en inspiratielijsten (`inspirationArmies`, inspiration.js). Die gebruiken dezelfde set-up en kijkversie.
 export function findArmy(data, id) {
   if (!data || !id) return null;
-  return (data.armies || []).find((a) => a.id === id) || (data.opponentArmies || []).find((a) => a.id === id) || null;
+  for (const key of ["armies", "opponentArmies", "inspirationArmies"]) {
+    const a = (data[key] || []).find((x) => x.id === id);
+    if (a) return a;
+  }
+  return null;
 }

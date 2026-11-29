@@ -569,6 +569,9 @@ ul.ab-list li:first-child { border-top: none; padding-top: 0; }
 .empty { color: var(--text-dim); font-style: italic; padding: 8px 0; }
 
 .bigbtn { width: 100%; padding: 14px; font-size: 1.05rem; margin-top: 8px; }
+/* Twee knoppen bovenaan home: recente tegenstanders + inspiratielijsten (naast elkaar, smal onder elkaar). */
+.home-lists { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 6px; }
+.home-lists .bigbtn { flex: 1 1 220px; margin-top: 0; }
 
 .login-wrap { max-width: 380px; margin: 12vh auto 0; }
 .login-wrap h1 { text-align: center; }

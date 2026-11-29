@@ -710,7 +710,8 @@ gaat terug naar `state.setupReturn || "home"` (renderHome wist beide). Leger opz
 via `findArmy(data, id)` (storage.js): eigen legers én tegenstander-legers.
 
 ## Recente tegenstanders (`js/opponents.js`, route `opponents`; Luc 29-11-2026)
-Knop **Tegenstanders** in de home-topbar en een knop onderaan home. `opponentEntries(data)` leidt
+Knop **Recente tegenstanders** bovenaan home (`.home-lists`, naast Inspiratielijsten, boven "Mijn
+legers"). `opponentEntries(data)` leidt
 de lijst af uit `gameArchive` (records met faction of `opponentList`): één regel per
 tegenstandernaam + faction + lijst-fingerprint, nieuwste eerst, met aantal potjes en W/L/D
 (`resultLabel`). De **geïmporteerde lijst** staat uitgeklapt op de kaart (`listBlock`).
@@ -733,6 +734,19 @@ Eerst de legers splitsen (die herkennen een oud leger aan de groep "Regiment"), 
 De sleutel van een regel (fingerprint) verandert er niet door. Daarna gedraagt het zich als een gewoon leger
 in kijkversie en set-up (zonder Spelen). **Opnieuw opbouwen** wist de eigen versie. Een tegenstander-
 leger waarvan het archiefrecord weg is, blijft in de lijst staan.
+De opbouw zelf zit in **`buildArmyFromList(list, meta)`** (gedeeld met inspiratielijsten).
+**Naar mijn legers** (op de kaart en in de kijkversie): `copyToMyArmies(data, army)` zet een kopie
+in `data.armies` (nieuwe id's voor leger, regiments en units; markeringen als `opponentArmy`,
+`inspiration`, `importedList`, `source` eraf) en opent de set-up daarvan.
+
+## Inspiratielijsten (`js/inspiration.js`, route `inspiration`; Luc 29-11-2026)
+Knop **Inspiratielijsten** bovenaan home. **Lijst plakken**: bron/notitie (vrij), de lijsttekst en
+een army-keuze als de lijst geen faction noemt → `parseListText` → `snapshotFromParsedList` (+ AoR
+herkend op een regel met de AoR-naam) → `buildArmyFromList` → `data.inspirationArmies` (in
+`LIST_KEYS`) met `inspiration: true`, `source`, `importedList`. Kaarten nieuwste eerst met de lijst
+uitgeklapt en Bekijken / Bewerken / Naar mijn legers / Verwijderen. Kijkversie en set-up keren terug
+naar `inspiration` (`viewReturn`/`setupReturn`). `findArmy` zoekt in armies, opponentArmies én
+inspirationArmies.
 
 ## Units, models en wounds per leger (`js/armystats.js`)
 `armyTotals(army)` telt units, models (`modelCount` × 2 bij reinforced) en wounds (models ×

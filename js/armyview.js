@@ -7,6 +7,7 @@ import { createArmyMenus } from "./armymenus.js";
 import { armyTotalsHtml } from "./armystats.js";
 import { buildListSnapshot, listBlock } from "./gamelist.js";
 import { armyPoints, POINTS_LIMIT, showExport } from "./armyexport.js";
+import { copyToMyArmies } from "./opponents.js";
 
 // Kijkversie van een leger (Luc, 29-11-2026): tik op een legerkaartje op het startscherm (of
 // "Bekijken" bij een recente tegenstander) en je ziet de lijst, de army rules en alle
@@ -19,15 +20,18 @@ export function renderArmyView(ctx) {
   const army = findArmy(state.data, state.armyId);
   if (!army) return navigate("home");
   const opp = !!army.opponentArmy;
-  const terug = state.viewReturn || (opp ? "opponents" : "home");
+  const insp = !!army.inspiration;
+  const vreemd = opp || insp; // niet een van je eigen legers
+  const terug = state.viewReturn || (opp ? "opponents" : insp ? "inspiration" : "home");
+  const terugLabel = { opponents: "Tegenstanders", inspiration: "Inspiratielijsten" }[terug] || "Mijn legers";
 
   const menus = createArmyMenus({ army, game: null, el, esc, saveData, onChange: () => navigate("armyview") });
   const header = el(`<div class="topbar">
-    <span class="title">${icon("book", 18)} ${opp ? "Leger tegenstander" : "Leger bekijken"}</span>
+    <span class="title">${icon("book", 18)} ${opp ? "Leger tegenstander" : insp ? "Inspiratielijst" : "Leger bekijken"}</span>
     <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
       ${menus.buttonsHtml()}
       <button class="small" id="btn-export">${icon("share")} Exporteren</button>
-      <button class="small" id="btn-back">${icon("back")} ${terug === "opponents" ? "Tegenstanders" : "Mijn legers"}</button>
+      <button class="small" id="btn-back">${icon("back")} ${terugLabel}</button>
     </div>
   </div>`);
   menus.wireButtons(header);
@@ -41,27 +45,34 @@ export function renderArmyView(ctx) {
   const kop = el(`<div class="card">
     <h2>${esc(army.name || "(naamloos)")}</h2>
     ${opp ? `<div class="subtitle">${icon("shield", 12)} Tegenstander: ${esc(army.opponentName || "")}</div>` : ""}
+    ${insp && army.source ? `<div class="subtitle">${icon("flag", 12)} ${esc(army.source)}</div>` : ""}
     <div class="subtitle">${esc(army.faction)}${formation ? " — " + esc(formation) + (army.aor ? " (Army of Renown)" : "") : ""}</div>
     <div class="subtitle">${armyPoints(army)}/${POINTS_LIMIT} punten · ${armyTotalsHtml(army, esc)}</div>
     ${lores.length ? `<div class="subtitle">${lores.map(([k, l]) => `${esc(k)}: ${esc(l.name)}`).join(" · ")}</div>` : ""}
     ${(army.battleTactics || []).length ? `<div class="subtitle">Battle tactics: ${army.battleTactics.map(esc).join(", ")}</div>` : ""}
     <div class="btnrow">
-      ${opp ? "" : `<button class="primary" data-act="play">${icon("play")} Spelen</button>`}
-      <button data-act="edit">${icon("edit")} ${opp ? "Bewerken" : "Set-up"}</button>
+      ${vreemd ? "" : `<button class="primary" data-act="play">${icon("play")} Spelen</button>`}
+      <button data-act="edit">${icon("edit")} ${vreemd ? "Bewerken" : "Set-up"}</button>
+      ${vreemd ? `<button data-act="copy" title="Kopie bij je eigen legers zetten">${icon("copy")} Naar mijn legers</button>` : ""}
     </div>
   </div>`);
   kop.querySelector('[data-act="play"]')?.addEventListener("click", () => navigate("companion", { armyId: army.id, tournamentRef: null }));
+  kop.querySelector('[data-act="copy"]')?.addEventListener("click", () => {
+    const mijn = copyToMyArmies(state.data, army);
+    saveData();
+    navigate("setup", { armyId: mijn.id, setupReturn: "home" });
+  });
   kop.querySelector('[data-act="edit"]').addEventListener("click", () => navigate("setup", { armyId: army.id, setupReturn: "armyview" }));
   app.appendChild(kop);
 
-  if (opp && (army.unresolved || []).length) {
+  if (vreemd && (army.unresolved || []).length) {
     app.appendChild(el(`<div class="warn">Niet in de ${esc(army.faction)}-database gevonden: ${army.unresolved.map(esc).join(", ")}. Voeg die zo nodig toe via Bewerken.</div>`));
   }
 
   // --- Lijst (en bij een tegenstander: de lijst zoals hij geplakt is) ---
   const lijst = el(`<div class="card"><h3>${icon("list")} Lijst</h3></div>`);
   lijst.appendChild(listBlock(buildListSnapshot(army), { el, esc }));
-  if (opp && army.importedList) {
+  if (vreemd && army.importedList) {
     const det = el(`<details class="type-group"><summary>${icon("import")} Geïmporteerde lijst (zoals geplakt)</summary></details>`);
     det.appendChild(listBlock(army.importedList, { el, esc }));
     lijst.appendChild(det);
