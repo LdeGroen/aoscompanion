@@ -725,7 +725,12 @@ regiment de groepsnaam "Regiment", waardoor alles na het General's Regiment same
 "Regiment 1", "Regiment 2", … Oude momentopnames met precies de groep "Regiment" worden bij het
 opbouwen gesplitst op elke hero (de leider staat in een export bovenaan zijn regiment). Legers die
 al met de fout waren opgebouwd, splitst `splitMergedRegiments` bij het openen op hun plek (eigen
-aanpassingen blijven staan; het regiment met de general blijft heel); eenmalig via `regimentsSplit`. Daarna gedraagt het zich als een gewoon leger
+aanpassingen blijven staan; het regiment met de general blijft heel); eenmalig via `regimentsSplit`.
+De opgeslagen lijsten zelf (`rec.opponentList`, `army.importedList`) repareert `repairLegacyLists`
+op de achtergrond bij het openen van Tegenstanders: hero-namen uit de faction-database, elke hero
+begint een nieuw "Regiment N" als het huidige al een hero heeft; daarna opslaan en opnieuw tekenen.
+Eerst de legers splitsen (die herkennen een oud leger aan de groep "Regiment"), dan de lijsten.
+De sleutel van een regel (fingerprint) verandert er niet door. Daarna gedraagt het zich als een gewoon leger
 in kijkversie en set-up (zonder Spelen). **Opnieuw opbouwen** wist de eigen versie. Een tegenstander-
 leger waarvan het archiefrecord weg is, blijft in de lijst staan.
 

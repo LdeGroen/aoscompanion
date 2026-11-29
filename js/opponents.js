@@ -2,7 +2,7 @@ import { AOS_FACTIONS } from "./factions.js";
 import * as sharedb from "./sharedb.js";
 import { uid } from "./storage.js";
 import { icon } from "./icons.js";
-import { resolveList } from "./listimport.js";
+import { resolveList, normName } from "./listimport.js";
 import { listBlock, fingerprint } from "./gamelist.js";
 import { recomputeTotals, resultLabel } from "./scorecard.js";
 
@@ -77,6 +77,52 @@ export function splitMergedRegiments(army) {
     }
   }
   return true;
+}
+
+// Dezelfde fout in de opgeslagen lijsten zelf (`rec.opponentList`, `army.importedList`): de groep
+// "Regiment" opdelen in "Regiment 1", "Regiment 2", … Een momentopname weet niet welke unit een
+// hero is, dus dat zoeken we op in de faction-database. Elke hero begint een nieuw regiment als
+// het huidige al een hero heeft. Alleen als de database geladen is (anders blijft het staan en
+// proberen we het een volgende keer).
+const isLegacySnap = (snap) => (snap?.groups || []).some((g) => g.title === "Regiment");
+function splitSnapshotGroups(snap, isHero) {
+  const out = [];
+  let n = 0;
+  for (const g of snap.groups) {
+    if (g.title !== "Regiment") { out.push(g); continue; }
+    let cur = null;
+    for (const u of g.units || []) {
+      if (!cur || (isHero(u.name) && cur.units.some((x) => isHero(x.name)))) { cur = { title: `Regiment ${++n}`, units: [] }; out.push(cur); }
+      cur.units.push(u);
+    }
+  }
+  snap.groups = out;
+}
+export async function repairLegacyLists(data) {
+  // Eerst de legers zelf (die herkennen een oud leger aan de groep "Regiment" in importedList).
+  for (const a of data.opponentArmies || []) splitMergedRegiments(a);
+  const snaps = [
+    ...(data.gameArchive || []).map((r) => r.opponentList),
+    ...(data.opponentArmies || []).map((a) => a.importedList),
+  ].filter(isLegacySnap);
+  if (!snaps.length) return 0;
+  const heroes = new Map(); // faction → Set(genormaliseerde namen van heroes)
+  let fixed = 0;
+  for (const snap of snaps) {
+    const f = snap.faction;
+    if (!f) continue;
+    if (!heroes.has(f)) {
+      try {
+        const { db } = await sharedb.loadFactionDb(f);
+        heroes.set(f, new Set((db.models || []).filter((m) => /hero/i.test(m.type || "")).flatMap((m) => [normName(m.name), normName(String(m.name).split(",")[0])])));
+      } catch { heroes.set(f, null); }
+    }
+    const set = heroes.get(f);
+    if (!set || !set.size) continue;
+    splitSnapshotGroups(snap, (name) => set.has(normName(name)) || set.has(normName(String(name).split(",")[0])));
+    fixed++;
+  }
+  return fixed;
 }
 
 // Het tegenstander-leger bij een regel: bestaand, of nu opgebouwd uit de geplakte lijst.
@@ -235,5 +281,14 @@ export function renderOpponents(ctx) {
       navigate("opponents");
     });
     app.appendChild(card);
+  }
+
+  // Oude lijsten met samengevoegde regiments: op de achtergrond repareren en opnieuw tekenen.
+  if (entries.some((e) => isLegacySnap(e.list))) {
+    repairLegacyLists(state.data).then((n) => {
+      if (!n) return;
+      saveData();
+      if (state.screen === "opponents") navigate("opponents");
+    }).catch(() => { /* volgende keer opnieuw */ });
   }
 }
