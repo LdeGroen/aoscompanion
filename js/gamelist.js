@@ -210,6 +210,9 @@ export function listBlock(snap, { el, esc }) {
   if (lores.length) {
     wrap.appendChild(el(`<p class="subtitle">${lores.map(([k, v]) => `${esc(k)}: ${esc(v)}`).join(" · ")}</p>`));
   }
+  if ((snap.battleTactics || []).length) {
+    wrap.appendChild(el(`<p class="subtitle">Battle tactics: ${snap.battleTactics.map(esc).join(", ")}</p>`));
+  }
   return wrap;
 }
 
@@ -239,17 +242,22 @@ export function snapshotFromParsedList(parsed) {
     points: u.points || 0,
     reinforced: !!u.reinforced,
     general: !!u.general,
-    inRoR: false,
+    inRoR: !!u.ror,
     loadout: "",
     enhancements: [...(u.bullets || [])].sort(),
   });
 
+  // Een Regiment of Renown krijgt zijn kop (naam + punten) mee, net als bij buildGroups.
   const groups = [];
   for (const u of parsed.units || []) {
     const title = u.group || "Units";
-    let g = groups.find((x) => x.title === title);
-    if (!g) { g = { title, units: [] }; groups.push(g); }
+    let g = groups.find((x) => x.title === title && (x.ror?.name || "") === (u.ror?.name || ""));
+    if (!g) { g = { title, units: [] }; if (u.ror) g.ror = { ...u.ror }; groups.push(g); }
     g.units.push(toUnit(u));
+  }
+  // Een RoR zonder herkende leden alsnog als (lege) groep tonen.
+  for (const r of parsed.ror || []) {
+    if (!groups.some((g) => g.ror?.name === r.name)) groups.push({ title: "Regiment of Renown", ror: { ...r }, units: [] });
   }
 
   const units = (parsed.units || []).map(toUnit).sort((a, b) => a.name.localeCompare(b.name));
@@ -259,10 +267,14 @@ export function snapshotFromParsedList(parsed) {
     subfaction: parsed.subfaction || "",
     formation: parsed.subfaction || "",
     drops: parsed.drops || 0,
-    points: parsed.points || units.reduce((a, u) => a + u.points, 0),
+    points: parsed.points || units.reduce((a, u) => a + u.points, 0) + (parsed.ror || []).reduce((a, r) => a + (r.points || 0), 0),
     groups,
     units,
-    ror: [],
+    ror: (parsed.ror || []).map((r) => ({ name: r.name, points: r.points || 0 })),
+    battleTactics: [...(parsed.battleTactics || [])],
+    // 2 = tactics, RoR-kop, SoA-namen en subfaction uit de officiële app (29-11-2026);
+    // repairTeamLists leest oudere lijsten met hun geplakte tekst opnieuw in.
+    parser: 2,
     lores: {
       spell: parsed.lores?.spell || "",
       manifestation: parsed.lores?.manifestation || "",

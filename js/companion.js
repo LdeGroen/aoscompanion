@@ -11,7 +11,7 @@ import { createArmyMenus } from "./armymenus.js";
 import { teamGameContext } from "./teamgames.js";
 import { openArmyNotes, loadArmyNotes, GENERAL } from "./armynotes.js";
 import { buildListSnapshot } from "./gamelist.js";
-import { parseListText, resolveList } from "./listimport.js";
+import { parseListText, resolveList, normName } from "./listimport.js";
 import { snapshotFromParsedList } from "./gamelist.js";
 import { abilityBodyHtml } from "./abilityview.js";
 
@@ -640,8 +640,17 @@ export function renderCompanion(ctx) {
         const regels = new Set(text.split(/\r?\n/).map((l) => l.replace(/\s*\(\d+\)\s*$/, "").trim().toLowerCase()).filter(Boolean));
         aorHit = aorDb.list.find((a) => a.faction === faction && regels.has(String(a.name).toLowerCase())) || null;
       } catch { /* zonder AoR-lijst gewoon verder */ }
+      // Leden van een Regiment of Renown (Gotrek…) staan niet in de faction-database.
+      let rorModels = [];
+      if ((parsed.ror || []).length) {
+        try {
+          const { db: rorDb } = await sharedb.loadSharedBlob("regimentsofrenown", (raw) => (raw && Array.isArray(raw.list)) ? raw : { list: [] });
+          const namen = new Set(parsed.ror.map((r) => normName(r.name)));
+          rorModels = rorDb.list.filter((r) => namen.has(normName(r.name))).flatMap((r) => (r.units || []).map((u) => u.model).filter(Boolean));
+        } catch { /* zonder RoR-lijst gewoon verder */ }
+      }
       const { matched, unknown } = resolveList(parsed, {
-        models: [...(db.models || []), ...(uni.models || [])],
+        models: [...(db.models || []), ...(uni.models || []), ...rorModels],
         enhancements: [...(aorHit?.enhancements || []), ...(db.enhancements || [])],
       });
 

@@ -150,16 +150,19 @@ export async function buildArmyFromList(list, meta = {}) {
     id: uid(), createdAt: new Date().toISOString(), ...meta,
     name: meta.name || list?.army || "Geïmporteerd leger",
     faction: meta.faction || list?.faction || Object.keys(AOS_FACTIONS)[0],
-    subfaction: meta.aor ? "" : (meta.subfaction || ""), aor: meta.aor || "",
+    subfaction: meta.aor ? "" : (meta.subfaction || list?.subfaction || ""), aor: meta.aor || "",
     models: [], regiments: [], enhancements: [], battleTactics: [...(list?.battleTactics || [])],
     spellLore: null, manifestationLore: null, prayerLore: null,
     factionRules: [], subfactionRules: [], subfactionPoints: 0,
     importedList: list || null, unresolved: [], dbDefaultsLoaded: true, regimentsSplit: true,
   };
 
-  let db = null, uni = { models: [], lores: [] }, aor = null;
+  let db = null, uni = { models: [], lores: [] }, aor = null, rorList = [];
   try { db = (await sharedb.loadFactionDb(army.faction)).db; } catch { /* offline zonder cache: leeg leger */ }
   try { uni = (await sharedb.loadUniversalDb()).db; } catch { /* zonder universal verder */ }
+  try {
+    rorList = (await sharedb.loadSharedBlob("regimentsofrenown", (raw) => (raw && Array.isArray(raw.list)) ? raw : { list: [] })).db.list;
+  } catch { /* zonder RoR-lijst: leden gewoon in de faction-database zoeken */ }
   if (army.aor) {
     try {
       const { db: aorDb } = await sharedb.loadSharedBlob("armiesofrenown", (raw) => (raw && Array.isArray(raw.list)) ? raw : { list: [] });
@@ -189,6 +192,28 @@ export async function buildArmyFromList(list, meta = {}) {
     const groups = list?.groups?.length ? list.groups : [{ title: "Units", units: list?.units || [] }];
     for (const g of groups) {
       const units = g.units || [];
+      // Regiment of Renown: zoals addRoR in de set-up, met de leden uit de RoR-database (Gotrek staat
+      // in geen enkele faction-database). Oude lijsten hebben geen g.ror: daar staat de RoR-kop als
+      // eerste "unit" in de groep.
+      if (/renown/i.test(g.title)) {
+        const naam = g.ror?.name || units.find((u) => rorList.some((r) => norm(r.name) === norm(u.name)))?.name || "";
+        const r = naam && rorList.find((x) => norm(x.name) === norm(naam));
+        if (r) {
+          const rid = uid();
+          army.regiments.push({ id: rid, ror: { name: r.name, points: r.points, abilities: JSON.parse(JSON.stringify(r.abilities || [])) } });
+          for (const ru of r.units || []) {
+            for (let i = 0; i < (parseInt(ru.count) || 1); i++) {
+              const c = JSON.parse(JSON.stringify(ru.model || { name: ru.name, type: "" }));
+              c.id = uid(); c.type = c.type || ""; c.ward = c.ward || ""; c.enhancements = [];
+              delete c.enhancementIds; delete c.addedBy;
+              Object.assign(c, { regimentId: rid, isLeader: false, inRoR: true, reinforced: false, isGeneral: false });
+              army.models.push(c);
+            }
+          }
+          continue;
+        }
+        if (g.ror?.name) army.unresolved.push(g.ror.name);
+      }
       const { matched, unknown } = resolveList({ units: units.map((u) => ({ name: u.name, bullets: [...(u.enhancements || [])], __u: u })) }, { models: pool, enhancements: enhPool });
       army.unresolved.push(...unknown.map((u) => u.name));
       const isReg = /regiment/i.test(g.title) && !/renown/i.test(g.title);

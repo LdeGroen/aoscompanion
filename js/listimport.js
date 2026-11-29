@@ -27,6 +27,8 @@ const META = [
   /^army\s+(faction|subfaction|type)\s*[:\-]/i,
   /^(total\s+)?points\s*[:\-]/i,
   /^battle\s+tactic/i,
+  /^general'?s\s+handbook\b/i,
+  /^grand\s+alliance\s+\w+$/i, // los; met "|" erachter staat ook de faction erin (zie hieronder)
   /^(spell|prayer|manifestation)\s+lore\s*[:\-]/i,
   /^lore\s+of\b/i,
   /^created\s+with\b/i,
@@ -37,7 +39,36 @@ const META = [
 const isBullet = (line) => /^[•\-\*•‣▪·]\s*/.test(line);
 const stripBullet = (line) => line.replace(/^[•\-\*•‣▪·]\s*/, "").trim();
 // Onze export zet de punten achter een enhancement, lore of battle formation: "Hammer Throw (20)".
-const stripPoints = (s) => String(s || "").replace(/\s*\(\d+\)\s*$/, "").trim();
+// De officiële app schrijft "Endrineers Guild Expeditionary Force (20 Points)".
+const stripPoints = (s) => String(s || "").replace(/\s*\(\d+(\s*(pts|points?))?\)\s*$/i, "").trim();
+
+// De officiële app schrijft SoA-units als "Scourge of Aqshy: Null-Khemist"; in onze database
+// heten ze "Null-Khemist (Scourge of Aqshy)" (zie CLAUDE.md, SoA).
+export function canonUnitName(name) {
+  const s = String(name || "").trim();
+  const m = /^scourge\s+of\s+(\w+)\s*[:\-–]\s*(.+)$/i.exec(s);
+  if (!m) return s;
+  const realm = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase();
+  return `${m[2].trim()} (Scourge of ${realm})`;
+}
+
+// "Blazing Onslaught and Siege of Ashes" is twee kaarten, maar "Intercept and Recover" is er één:
+// een stuk van één woord hoort bij zijn buur. Komma's scheiden altijd.
+function splitTactics(s) {
+  const out = [];
+  for (const piece of String(s || "").split(/[,;]/).map((x) => x.trim()).filter(Boolean)) {
+    const chunks = [];
+    let cur = "";
+    for (const p of piece.split(/\s+(?:and|&)\s+/i)) {
+      const single = !/\s/.test(p);
+      if (single) { cur = cur ? `${cur} and ${p}` : p; if (cur.includes(" and ")) { chunks.push(cur); cur = ""; } continue; }
+      if (cur) { chunks.push(`${cur} and ${p}`); cur = ""; } else chunks.push(p);
+    }
+    if (cur) { if (chunks.length) chunks[chunks.length - 1] += ` and ${cur}`; else chunks.push(cur); }
+    out.push(...chunks);
+  }
+  return out;
+}
 
 // Namen vergelijken: hoofdletters, aanhalingstekens en dubbele spaties negeren.
 export function normName(s) {
@@ -56,11 +87,21 @@ export function parseListText(text, { factions = {} } = {}) {
     armyName: "", points: 0, faction: "", subfaction: "", drops: 0,
     lores: { spell: "", prayer: "", manifestation: "" },
     battleTactics: [],
+    ror: [],        // {name, points}: de kop van een Regiment of Renown; de leden staan in units
     units: [],      // {name, points, bullets[], general, reinforced, group}
     ignored: [],    // regels die we niet thuis konden brengen
   };
   const lines = String(text || "").split(/\r?\n/);
   const factionNames = Object.keys(factions);
+  const matchFaction = (txt) => {
+    const alias = Object.keys(FACTION_ALIASES).find((a) => normName(a) === normName(txt));
+    const faction = factionNames.find((f) => normName(f) === normName(alias ? FACTION_ALIASES[alias] : txt));
+    if (faction) return { faction };
+    const owner = factionNames.find((f) => (factions[f] || []).some((sf) => normName(sf) === normName(txt)));
+    return owner ? { owner, subfaction: factions[owner].find((sf) => normName(sf) === normName(txt)) } : {};
+  };
+  const rorMember = (name, head) =>
+    out.units.push({ name: canonUnitName(name), points: 0, bullets: [], general: false, reinforced: false, group, ror: head });
   let group = "";
   let current = null;
   let seenSection = false;
@@ -74,6 +115,8 @@ export function parseListText(text, { factions = {} } = {}) {
     if (isBullet(line)) {
       const b = stripPoints(stripBullet(line));
       if (!current) { out.ignored.push(line); continue; }
+      // Onze eigen export zet de leden van een RoR als bullets onder de RoR-kop.
+      if (current.rorHead) { if (/[a-z0-9]/i.test(b)) rorMember(b, current.rorHead); continue; }
       if (/^general$/i.test(b)) { current.general = true; continue; }
       if (/^reinforced$/i.test(b)) { current.reinforced = true; continue; }
       if (!/[a-z0-9]/i.test(b)) continue; // lege opsommingsregels als "--" of "----"
@@ -100,12 +143,23 @@ export function parseListText(text, { factions = {} } = {}) {
     if (lore) { out.lores[lore[1].toLowerCase()] = stripPoints(lore[2]); continue; }
     const drops = /^drops\s*[:\-]\s*(\d+)/i.exec(line);
     if (drops) { out.drops = Number(drops[1]); continue; }
-    const bt = /^battle\s+tactic\s+cards?\s*[:\-]\s*(.+)$/i.exec(line);
-    if (bt) { out.battleTactics = bt[1].split(",").map((x) => x.trim()).filter(Boolean); continue; }
+    const bt = /^battle\s+tactics?(?:\s+cards?)?\s*[:\-]\s*(.+)$/i.exec(line);
+    if (bt) { out.battleTactics = splitTactics(bt[1]); continue; }
     if (META.some((re) => re.test(line))) continue;
 
     // Faction / subfaction (alleen vóór de eerste sectie, daar staan ze)
     if (!seenSection) {
+      // Officiële app: "Grand Alliance Order | Kharadron Overlords | Endrineers Guild … (20 Points)".
+      if (line.includes("|")) {
+        let hit = false;
+        for (const part of line.split("|").map((x) => stripPoints(x)).filter(Boolean)) {
+          const r = matchFaction(part);
+          if (r.faction) { out.faction = out.faction || r.faction; hit = true; }
+          if (r.subfaction) { out.subfaction = r.subfaction; out.faction = out.faction || r.owner; hit = true; }
+          if (/^grand\s+alliance\b/i.test(part)) hit = true;
+        }
+        if (hit) continue;
+      }
       const kaal = stripPoints(line);
       const alias = Object.keys(FACTION_ALIASES).find((a) => normName(a) === normName(kaal));
       const fac = factionNames.find((f) => normName(f) === normName(alias ? FACTION_ALIASES[alias] : kaal));
@@ -121,13 +175,22 @@ export function parseListText(text, { factions = {} } = {}) {
 
     // Unit: "Naam (150)" of, binnen een sectie, een kale naam
     const unit = /^(.*?)\s*\((\d+)\)\s*$/.exec(line);
+    // Regiment of Renown: de regel mét punten is het regiment zelf, de kale regels (of bullets)
+    // eronder zijn de leden. Anders stond Gotrek er twee keer in.
+    if (group === "Regiment of Renown" && unit) {
+      const head = { name: unit[1].trim(), points: Number(unit[2]) };
+      out.ror.push(head);
+      current = { rorHead: head };
+      continue;
+    }
+    if (group === "Regiment of Renown" && current?.rorHead && /[a-z]/i.test(line)) { rorMember(line, current.rorHead); continue; }
     if (unit) {
-      current = { name: unit[1].trim(), points: Number(unit[2]), bullets: [], general: false, reinforced: false, group };
+      current = { name: canonUnitName(unit[1]), points: Number(unit[2]), bullets: [], general: false, reinforced: false, group };
       out.units.push(current);
       continue;
     }
     if (seenSection && /[a-z]/i.test(line)) {
-      current = { name: line.replace(/\s*\(.*\)$/, "").trim(), points: 0, bullets: [], general: false, reinforced: false, group };
+      current = { name: canonUnitName(line.replace(/\s*\(.*\)$/, "")), points: 0, bullets: [], general: false, reinforced: false, group };
       out.units.push(current);
       continue;
     }
@@ -145,7 +208,10 @@ export function resolveList(parsed, { models = [], enhancements = [] } = {}) {
     byName.set(normName(m.name), m);
     if (!byName.has(shortName(m.name))) byName.set(shortName(m.name), m);
   }
-  const findModel = (name) => byName.get(normName(name)) || byName.get(shortName(name)) || null;
+  const findModel = (name) => {
+    const n = canonUnitName(name); // ook oude lijsten met "Scourge of Aqshy: …" vinden
+    return byName.get(normName(n)) || byName.get(shortName(n)) || null;
+  };
 
   const enhByName = new Map();
   for (const e of enhancements) enhByName.set(normName(e.name), e);

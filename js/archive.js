@@ -437,7 +437,10 @@ export function renderArchive(ctx) {
           if (isOpp && parsed.faction && !rec.opponent?.faction) {
             rec.opponent = rec.opponent || {};
             rec.opponent.faction = parsed.faction;
-            if (parsed.subfaction) rec.opponent.subfaction = parsed.subfaction;
+          }
+          // Subfaction ook als de faction al ingevuld was (dezelfde faction, subfaction nog leeg).
+          if (isOpp && parsed.subfaction && rec.opponent?.faction === parsed.faction && !rec.opponent.subfaction) {
+            rec.opponent.subfaction = parsed.subfaction;
           }
         } else if (v.startsWith("army:")) {
           const army = armies.find((a) => a.id === v.slice(5));

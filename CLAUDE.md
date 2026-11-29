@@ -675,8 +675,8 @@ teamSize, notes, myTeam: {name, players}, …}]`.
 - **Speler** = `{id, name, faction, subfaction, armyName, isMe, armyId, listText, list}`. In je
   eigen team is één speler `isMe`, gekoppeld aan een van je legers. Een geplakte lijst wordt met
   `parseListText` ingelezen (vult faction/subfaction/legernaam aan als die leeg waren).
-  Lijsten van vóór de regiment-fix (groep precies "Regiment") leest `repairTeamLists` bij het
-  inloggen (`migrateUserData`) opnieuw in uit `listText`. Exact, want de tekst staat ernaast.
+  Lijsten van vóór de regiment-fix (groep precies "Regiment") of van vóór `parser: 2` leest
+  `repairTeamLists` bij het inloggen (`migrateUserData`) opnieuw in uit `listText`. Exact, want de tekst staat ernaast.
   Zonder `listText` blijft de lijst ongemoeid.
 - **Slot** = `{id, name, armyId, opponentPlayerId, opponentName, battleplanId, game, done,
   archivedId}`. Spelen gaat via `state.tournamentRef = {kind: "team", eid, gid}`; companion
@@ -1334,7 +1334,23 @@ legernaam, punten, faction/subfaction, drops, lores, battle tactics en de units 
 eruit; `General`/`Reinforced` worden als vlag herkend, de rest van de bullets blijft staan.
 `resolveList(parsed, {models, enhancements})` koppelt die aan de database op genormaliseerde
 naam (ook de korte vorm: "Dexcessa" vindt "Dexcessa, the Talon of Slaanesh") en levert
-`matched` + `unknown`. Getest met `ko-import/test-listimport.mjs` (25 tests).
+`matched` + `unknown`. Getest met `ko-import/test-listimport.mjs` (36 tests).
+
+**Export van de officiële app (GHB 2026-27)** wordt ook gelezen (sinds 29-11-2026):
+- Faction en subfaction staan op één regel: `Grand Alliance Order | Kharadron Overlords |
+  Endrineers Guild Expeditionary Force (20 Points)`. `stripPoints` kent ook `(20 Points)`, en
+  `General's Handbook …` is een meta-regel, geen legernaam.
+- `Battle Tactics Cards: A and B` wordt gesplitst door `splitTactics`. Een stuk van één woord
+  hoort bij zijn buur, zodat "Intercept and Recover" heel blijft.
+- `Scourge of Aqshy: X` wordt `X (Scourge of Aqshy)` via `canonUnitName`, zo heten ze in de
+  database. `resolveList` doet dat ook voor oude, opgeslagen namen.
+- Regiments of Renown: de regel mét punten is de RoR (`parsed.ror = [{name, points}]`). De kale
+  regels of bullets eronder zijn de leden (`unit.ror`). `snapshotFromParsedList` zet de kop als
+  `group.ror` en `snap.ror`, de leden met `inRoR`. Bewaart ook `battleTactics` en `parser: 2`.
+- `buildArmyFromList` bouwt een RoR zoals `addRoR` in de set-up: uit de blob
+  `regimentsofrenown`, ook bij oude lijsten waar de kop als eerste "unit" in de groep staat.
+  Subfaction komt uit de lijst als de meta er geen geeft. De import tijdens een potje (companion)
+  zoekt RoR-leden ook in die blob.
 
 Twee plekken gebruiken het:
 - **Battle set-up → Lijst plakken** (companion): zet de kaartjes van je tegenstander in één

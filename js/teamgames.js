@@ -47,7 +47,9 @@ export function teamGameContext(data, ref) {
 // ze ook in het event staan. Draait bij het inloggen (migrateUserData in app.js); true als er iets
 // veranderde.
 export function repairTeamLists(data) {
-  const isLegacy = (snap) => (snap?.groups || []).some((g) => g.title === "Regiment");
+  // Ook lijsten van vóór parser-versie 2 (zie snapshotFromParsedList): die missen tactics,
+  // de RoR-kop, SoA-namen en de subfaction uit de officiële app.
+  const isLegacy = (snap) => !!snap && (!(snap.parser >= 2) || (snap.groups || []).some((g) => g.title === "Regiment"));
   const opnieuw = (text) => snapshotFromParsedList(parseListText(text, { factions: AOS_FACTIONS }));
   let changed = false;
   const seen = new Set();
