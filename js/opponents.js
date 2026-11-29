@@ -98,10 +98,17 @@ export async function opponentArmyFor(data, entry) {
       const { matched, unknown } = resolveList({ units: units.map((u) => ({ name: u.name, bullets: [...(u.enhancements || [])], __u: u })) }, { models: pool, enhancements: enhPool });
       army.unresolved.push(...unknown.map((u) => u.name));
       const isReg = /regiment/i.test(g.title) && !/renown/i.test(g.title);
-      const rid = isReg ? uid() : "";
+      // Lijsten van vóór 29-11-2026 hebben alle regiments na het General's Regiment in één groep
+      // "Regiment" (parser-bug). Daar begint elke hero een nieuw regiment: in een export staat de
+      // leider altijd bovenaan zijn regiment.
+      const samengevoegd = g.title === "Regiment";
+      let rid = isReg ? uid() : "";
       if (isReg) army.regiments.push({ id: rid });
       let leader = false;
       for (const m of matched) {
+        if (samengevoegd && leader && /hero/i.test(m.model.type || "")) {
+          rid = uid(); army.regiments.push({ id: rid }); leader = false;
+        }
         const u = m.entry.__u || {};
         const c = JSON.parse(JSON.stringify(m.model));
         c.id = uid(); c.type = c.type || ""; c.ward = c.ward || "";

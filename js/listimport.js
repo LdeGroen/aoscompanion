@@ -64,6 +64,7 @@ export function parseListText(text, { factions = {} } = {}) {
   let group = "";
   let current = null;
   let seenSection = false;
+  let regNo = 0;
 
   for (const raw of lines) {
     const line = raw.trim();
@@ -80,8 +81,10 @@ export function parseListText(text, { factions = {} } = {}) {
     }
 
     // Kopjes van secties
+    // Elk regiment krijgt een eigen groep ("Regiment 1", "Regiment 2", …): met één vaste naam
+    // "Regiment" vielen alle regiments na het General's Regiment samen in één groep.
     const sec = SECTIONS.find(([re]) => re.test(line));
-    if (sec) { group = sec[1]; seenSection = true; current = null; continue; }
+    if (sec) { group = sec[1] === "Regiment" ? `Regiment ${++regNo}` : sec[1]; seenSection = true; current = null; continue; }
 
     // Eerste regel: "Naam 1970/2000 pts"
     const head = /^(.*?)\s+(\d+)\s*\/\s*(\d+)\s*(pts|points)?$/i.exec(line);
