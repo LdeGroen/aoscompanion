@@ -541,7 +541,8 @@ export function renderCompanion(ctx) {
     try {
       const { db } = await sharedb.loadFactionDb(opp.faction);
       const { db: uni } = await sharedb.loadUniversalDb();
-      models = [...db.models, ...uni.models];
+      // AoR-only warscrolls (m.aorOnly) alleen als de tegenstander die AoR speelt.
+      models = [...db.models.filter((m) => !m.aorOnly || String(m.aorOnly).toLowerCase() === String(opp.aor || "").toLowerCase()), ...uni.models];
     } catch (e) {
       alert("Database niet beschikbaar: " + e.message);
       return;

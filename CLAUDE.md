@@ -423,6 +423,12 @@ laadt dezelfde URL.
     beperkt tot de AoR-units (universal manifestations blijven kiesbaar). AoR en subfaction
     sluiten elkaar uit; van faction wisselen wist `army.aor`. Companion leest gewoon
     `army.factionRules` + `army.models`, dus AoR werkt daar automatisch.
+  - **AoR-only warscrolls** (bijv. "Legion of the First Prince Bloodletters", "Allies of the Free
+    Cities Vulkyn Flameseekers") staan in de faction-blob met `aorOnly: "<AoR-naam>"` en in de
+    `units` van die AoR. `pickModel` (setup) en de kaartjes-kiezer van de tegenstander (companion,
+    via `opp.aor`) tonen ze alleen in die AoR. Het Database-scherm toont de chip "Alleen in …".
+    Ze komen uit `ko-import/add-aor-units.mjs` (Sigdex `battleProfile.armyOfRenown`). dbsync draait
+    dat script mee als een AoR-unit bij Sigdex verandert. `replace-faction-from-sigdex` laat ze staan.
 - **Hedonites of Slaanesh = nieuw battletome (juni 2026)**: deze faction is níét uit BSData
   geïmporteerd maar uit het nieuwe boek (Word-transcriptie). `ko-import/parse-hos.mjs` bouwt een
   ordered-block model (paragrafen + tabellen) uit `word/document.xml`; `ko-import/driver-hos.mjs`

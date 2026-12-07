@@ -253,6 +253,9 @@ export function renderSetup(ctx) {
         const allowed = new Set((a.units || []).flatMap((n) => [normUnit(n), aliasN(n)]));
         factionModels = factionModels.filter((m) => allowed.has(normUnit(m.name)) || allowed.has(aliasN(m.name)));
       }
+      // Warscrolls die alleen in één Army of Renown mogen (m.aorOnly, bijv. "Legion of the First
+      // Prince Bloodletters") alleen in die AoR tonen.
+      factionModels = factionModels.filter((m) => !m.aorOnly || (a && normUnit(a.name) === normUnit(m.aorOnly)));
       models = [...factionModels, ...(uni.models || [])];
     } catch (e) {
       body.innerHTML = ""; body.appendChild(el(`<p class="empty" style="color:var(--red)">Database niet beschikbaar: ${esc(e.message)}</p>`));
