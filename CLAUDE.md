@@ -1139,6 +1139,26 @@ de Sigdex-stand van de vorige keer in `dbsync/basis.json`.
 - `sigdex-main-overlay.mjs` zet main-teksten om naar de stijl van de openbare bestanden
   (`^^KEYWORDS^^` in hoofdletters, `’`) en corrigeert bekende tikfouten (`KORRECTIES`: "Reaper' Blades",
   "Anit-Infantry"). `FACTIONS=ALL` = alle hoofdlegers.
+- **Sigdex-branches** (`api.sigdex.xyz/manifest` geeft ze): een nieuw battletome kan eerst in een
+  eigen branch staan voordat het in main komt. Seraphon stond op 7-12-2026 in branch `seraphon`
+  (revisie 43, voorlopig). De rest van zo'n branch wijkt af van main: daar 47 andere legers.
+  `BRANCH=seraphon FACTION=Seraphon node dbsync.mjs branch` werkt alleen op die faction (eerst met
+  `REPORT=1`). Volgorde:
+  1. Momentopname in het regelarchief.
+  2. `replace-faction-from-sigdex.mjs` vervangt de blob. Dit voegt niet alleen toe, zoals
+     `add-from-sigdex`, maar vervangt:
+     - warscrolls opnieuw opgebouwd, met hetzelfde id;
+     - SoA-units en SoA-enhancements mee, met `soa:true`; Scourge of Ghyran eruit;
+     - units die niet meer in het boek staan krijgen `legends:true`;
+     - wapenopties blijven alleen staan als hun wapens nog bestaan, en krijgen de nieuwe
+       wapennamen;
+     - army choices, zoals "Stages of the Great Plan" (kies 3 van 5), worden een faction rule met
+       de opties in de tekst.
+  3. De gewone sync-stappen voor alleen die faction, zonder lores, RoR en AoR.
+  De basis van `check` blijft ongemoeid. Zodra Sigdex het in main zet, meldt `check` het als
+  battletome-item; doorvoeren neemt dan de laatste wijzigingen mee. `branch-report.mjs` maakt
+  vooraf een leesbaar verschilrapport (branch tegenover onze database). De omzetting van Sigdex naar
+  ons schema staat in `sigdex-convert.mjs` en wordt gedeeld met `add-from-sigdex`.
 - dbsync onthoudt welke `db.json.bak-*` zijn eigen runs maakten (`dbsync/backups.json`) en ruimt
   alleen die na 30 dagen op.
 - **Punten, per soort** (gecontroleerd 28-11-2026): units → `update-points-sigdex` (delta); RoR →
