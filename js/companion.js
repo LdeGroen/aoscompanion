@@ -651,7 +651,7 @@ export function renderCompanion(ctx) {
       }
       const { matched, unknown } = resolveList(parsed, {
         models: [...(db.models || []), ...(uni.models || []), ...rorModels],
-        enhancements: [...(aorHit?.enhancements || []), ...(db.enhancements || [])],
+        enhancements: [...(aorHit?.enhancements || []), ...(db.enhancements || []), ...(uni.enhancements || [])],
       });
 
       // Dubbele units (2× dezelfde unit in een lijst) tellen we, maar we voegen
@@ -734,6 +734,7 @@ export function renderCompanion(ctx) {
         return;
       }
     }
+    try { enhs = [...enhs, ...((await sharedb.loadUniversalDb()).db.enhancements || [])]; } catch { /* zonder universal verder */ }
     m.enhancements = m.enhancements || [];
     const wrap = el(`<div><h2>Enhancements — ${esc(m.name)}</h2>
       <p class="subtitle">Kies wat je tegenstander op deze unit heeft. Klik op een naam voor de tekst.</p>

@@ -543,6 +543,13 @@ laadt dezelfde URL.
   niet meer in de model-editor (die is puur warscroll-velden). Models voeg je aan een
   leger toe **uit de database** ("Model toevoegen uit database"); nieuwe warscrolls
   maken vanuit een leger kan niet meer (alle warscrolls staan in de database).
+- **Universal enhancements** staan in de blob `universal` als `enhancements`, met `universal:true`,
+  `group` en `notInRoR`. Ze zijn bij elk leger kiesbaar, ook bij een AoR, en staan op deze plekken:
+  - set-up: `loadFactionEnhancements`;
+  - de enhancement-keuze voor de tegenstander en de lijst-import in companion;
+  - `buildArmyFromList`;
+  - het Database-scherm, met de chip "Universal · groep", en in het zoeken.
+  `enhancementFits` weigert `notInRoR` op een model met `inRoR`.
 - **Lores** kies je ook uit de database (`showLorePicker` in setup.js): spell/prayer uit
   de faction-blob, manifestation uit faction + universal. Zelf een blanco lore maken in
   een leger kan niet meer. Een manifestation-lore kiezen synct meteen de warscrolls
@@ -1155,10 +1162,26 @@ de Sigdex-stand van de vorige keer in `dbsync/basis.json`.
      - army choices, zoals "Stages of the Great Plan" (kies 3 van 5), worden een faction rule met
        de opties in de tekst.
   3. De gewone sync-stappen voor alleen die faction, zonder lores, RoR en AoR.
-  De basis van `check` blijft ongemoeid. Zodra Sigdex het in main zet, meldt `check` het als
-  battletome-item; doorvoeren neemt dan de laatste wijzigingen mee. `branch-report.mjs` maakt
+  De basis van `check` blijft ongemoeid. De faction-blob krijgt `sigdexBranch: {branch, publication,
+  revision, date}` en de lores krijgen `bron`. Gevolgen:
+  - `check` slaat kleine wijzigingen in main voor die faction over, want die gaan over het oude boek.
+  - Een battletome-item in main houdt hij alleen als main dezelfde publicatie heeft.
+  - Doorvoeren draait dan `replace-faction-from-sigdex` met main. Dat haalt ook de markering weg.
+  `branch-report.mjs` maakt
   vooraf een leesbaar verschilrapport (branch tegenover onze database). De omzetting van Sigdex naar
   ons schema staat in `sigdex-convert.mjs` en wordt gedeeld met `add-from-sigdex`.
+- **Nieuwere bron dan Sigdex** (bijv. een GW-pdf): een lore met `bron` wordt door `sync-lore-text`
+  overgeslagen tot Sigdex dezelfde teksten en casting values heeft. Daarna gaat `bron` eraf en volgt
+  de lore Sigdex weer.
+  Voorbeeld van 7-12-2026: de GW-pdf "aos christmas endless spells" van 6-12.
+  - Ingevoerd met `apply-universal-pdf.mjs`, de data staat in `universal-xmas-2026.mjs`.
+  - Bijgewerkt: de 6 universal manifestation lores (casting values en teksten) en hun 18
+    warscrolls, allemaal met Ward (6+).
+  - Kopieën in opgeslagen legers zijn bijgewerkt als ze niet zelf aangepast waren.
+  - Nieuw: de universal enhancements "Sparks of Aqshy" (Tinderbox Charge, Magma-Tunnel Map en
+    Rage Runes; artefacts, alleen heroes, niet in een RoR).
+- **Sigdex-server 4.2.1** (7-12-2026) zet bij elk leger `upgrades.armyChoices`, meestal leeg. De
+  vingerafdruk negeert een lege; anders leek elke AoR gewijzigd.
 - dbsync onthoudt welke `db.json.bak-*` zijn eigen runs maakten (`dbsync/backups.json`) en ruimt
   alleen die na 30 dagen op.
 - **Punten, per soort** (gecontroleerd 28-11-2026): units → `update-points-sigdex` (delta); RoR →

@@ -611,13 +611,16 @@ export function renderSetup(ctx) {
   // Async geladen; bij binnenkomst opnieuw renderen.
   let factionEnhancements = null;
   async function loadFactionEnhancements() {
+    // Universal enhancements (blob "universal") zijn voor elk leger kiesbaar, ook bij een AoR.
+    let uni = [];
+    try { uni = (await sharedb.loadUniversalDb()).db.enhancements || []; } catch { /* zonder universal verder */ }
     const a = currentArmyAoR();
-    if (a) { factionEnhancements = a.enhancements || []; return; }
+    if (a) { factionEnhancements = [...(a.enhancements || []), ...uni]; return; }
     try {
       const { db } = await sharedb.loadFactionDb(army.faction);
-      factionEnhancements = db.enhancements || [];
+      factionEnhancements = [...(db.enhancements || []), ...uni];
     } catch {
-      factionEnhancements = [];
+      factionEnhancements = uni;
     }
   }
 
@@ -758,7 +761,7 @@ export function renderSetup(ctx) {
         const checked = m.enhancements.some((sel) => same(sel, e));
         const line = el(`<div class="checkline" style="align-items:flex-start">
           <input type="checkbox" ${checked ? "checked" : ""} />
-          <span><strong>${esc(e.name)}</strong> <span class="subtitle">— ${esc(enhancementCategoryLabel(e.category))}${e.category === "other" && e.forType ? " (" + esc(e.forType) + ")" : ""}${e.points ? " · " + e.points + " pts" : ""}${mods ? " · " + esc(mods) : ""}</span>${isStale ? ' <span class="chip tag dim">past niet bij type</span>' : ""}${e.description ? abilityBodyHtml(e, esc, { keywords: false, phases: false }) : ""}</span>
+          <span><strong>${esc(e.name)}</strong> <span class="subtitle">— ${e.universal ? `Universal${e.group ? " · " + esc(e.group) : ""} · ` : ""}${esc(enhancementCategoryLabel(e.category))}${e.category === "other" && e.forType ? " (" + esc(e.forType) + ")" : ""}${e.points ? " · " + e.points + " pts" : ""}${mods ? " · " + esc(mods) : ""}</span>${isStale ? ' <span class="chip tag dim">past niet bij type</span>' : ""}${e.description ? abilityBodyHtml(e, esc, { keywords: false, phases: false }) : ""}</span>
         </div>`);
         line.querySelector("input").addEventListener("change", (ev) => {
           if (ev.target.checked) m.enhancements.push(JSON.parse(JSON.stringify(e)));

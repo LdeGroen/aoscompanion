@@ -11,6 +11,8 @@ import { STAT_MODS, enhancementCategoryLabel } from "./factions.js";
 // matcht op het model-type én op de keywords (zo geldt bv. een "Monster"-enhancement
 // ook voor een hero-monster, ook al is diens type "Hero").
 export function enhancementFits(enh, model) {
+  // Bijv. de universal Sparks of Aqshy: niet op units in een Regiment of Renown.
+  if (enh.notInRoR && model.inRoR) return false;
   const kw = (model.keywords || []).map((k) => String(k).toUpperCase());
   const isHero = model.type === "Hero";
   if (enh.category === "monstrousTrait") return isHero && kw.includes("MONSTER");

@@ -389,6 +389,7 @@ export function renderDatabase(ctx) {
     if (searchScope === "all" || faction !== ROR_VIEW) {
       for (const m of arr(uni?.models)) pushModel("Universal", "Manifestation", m);
       for (const l of arr(uni?.lores)) pushLore("Universal", l);
+      for (const e of arr(uni?.enhancements)) if (hit(e.name) || hit(e.description)) results.push({ faction: "Universal", kind: "Enhancement", name: e.name, otype: "ability", obj: e });
     }
     for (const r of arr(ror?.list)) {
       const inScope = searchScope === "all" || faction === ROR_VIEW;
@@ -976,7 +977,11 @@ export function renderDatabase(ctx) {
   // ---------- Enhancements ----------
   function drawEnhancements() {
     for (const cat of ENHANCEMENT_CATEGORIES) {
-      const items = db.enhancements.filter((e) => e.category === cat.key);
+      // Faction-enhancements + universal (blob "universal", bij elke faction zichtbaar).
+      const items = [
+        ...db.enhancements.filter((e) => e.category === cat.key).map((enh) => ({ enh, list: db.enhancements, isUniversal: false })),
+        ...(uni?.enhancements || []).filter((e) => e.category === cat.key).map((enh) => ({ enh, list: uni.enhancements, isUniversal: true })),
+      ];
       const card = el(`<div class="card"><h2>${cat.label}</h2><div data-list></div></div>`);
       app.appendChild(card);
       const eAdd = addButton(`${cat.label} toevoegen`, () => { const e = blankEnhancement(cat.key); db.enhancements.push(e); startEdit("enhancement", e, db.enhancements); });
@@ -986,7 +991,7 @@ export function renderDatabase(ctx) {
         list.appendChild(el(`<p class="empty">Nog geen ${cat.label.toLowerCase()} in deze database.</p>`));
         continue;
       }
-      for (const enh of items) {
+      for (const { enh, list: srcList, isUniversal } of items) {
         if (editing?.target === enh) {
           const wrap = el(`<div class="card inner"></div>`);
           wrap.appendChild(buildEnhancementEditor({
@@ -998,7 +1003,7 @@ export function renderDatabase(ctx) {
         }
         const mods = (enh.statMods || []).map(modLabel).join(", ");
         const item = el(`<div class="card inner">
-          <div class="card-header"><h3>${esc(enh.name)}</h3>${enh.category === "other" && (enh.forTypes?.length || enh.forType) ? `<span class="chip tag">${esc((enh.forTypes?.length ? enh.forTypes : [enh.forType]).join(", "))}</span>` : ""}</div>
+          <div class="card-header"><h3>${esc(enh.name)}</h3>${isUniversal ? `<span class="chip tag">Universal${enh.group ? " · " + esc(enh.group) : ""}</span>` : ""}${enh.category === "other" && (enh.forTypes?.length || enh.forType) ? `<span class="chip tag">${esc((enh.forTypes?.length ? enh.forTypes : [enh.forType]).join(", "))}</span>` : ""}</div>
           ${mods ? `<div class="subtitle">Stats: ${esc(mods)}</div>` : ""}
           ${(enh.phases || []).length ? `<div class="subtitle">Phases: ${enh.phases.map((p) => esc(phaseLabel(p))).join(", ")}${enh.oncePerBattle ? " · once per battle" : ""}</div>` : ""}
           ${abilityBodyHtml(enh, esc, { phases: false })}
@@ -1010,12 +1015,12 @@ export function renderDatabase(ctx) {
           ${army ? `<div class="subtitle">Enhancements voeg je toe aan een model in de set-up (model bewerken → Enhancements).</div>` : ""}
         </div>`);
         const editBtn = item.querySelector('[data-act="edit"]');
-        if (editBtn) editBtn.addEventListener("click", () => startEdit("enhancement", enh, db.enhancements));
+        if (editBtn) editBtn.addEventListener("click", () => startEdit("enhancement", enh, srcList, isUniversal));
         const delBtn = item.querySelector('[data-act="del"]');
         if (delBtn) delBtn.addEventListener("click", async () => {
           if (!confirm(`"${enh.name}" uit de gedeelde database verwijderen? Dit geldt voor alle accounts.`)) return;
-          db.enhancements = db.enhancements.filter((x) => x !== enh);
-          await persist();
+          if (isUniversal) { uni.enhancements = uni.enhancements.filter((x) => x !== enh); await persistUniversal(); }
+          else { db.enhancements = db.enhancements.filter((x) => x !== enh); await persist(); }
         });
         list.appendChild(item);
       }

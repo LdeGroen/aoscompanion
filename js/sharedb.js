@@ -93,6 +93,7 @@ function normalizeUniversal(obj) {
   const db = obj || {};
   db.lores = db.lores || [];   // alleen manifestation lores
   db.models = db.models || []; // alleen universal manifestation-models
+  db.enhancements = db.enhancements || []; // universal enhancements (bijv. Sparks of Aqshy), voor elk leger
   return db;
 }
 

@@ -188,7 +188,7 @@ export async function buildArmyFromList(list, meta = {}) {
 
     // Units: per groep van de lijst. "Regiment" → regiment met de eerste hero als leider.
     const pool = [...(db.models || []), ...(uni.models || [])];
-    const enhPool = [...(aor?.enhancements || []), ...(db.enhancements || [])];
+    const enhPool = [...(aor?.enhancements || []), ...(db.enhancements || []), ...(uni.enhancements || [])];
     const groups = list?.groups?.length ? list.groups : [{ title: "Units", units: list?.units || [] }];
     for (const g of groups) {
       const units = g.units || [];
