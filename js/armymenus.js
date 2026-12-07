@@ -148,7 +148,9 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
       }
       target.appendChild(card);
     }
-    if (hasWizard && army.manifestationLore) target.appendChild(loreCard("Manifestation lore", army.manifestationLore, "Cast", army.manifestationLore.universal));
+    // Geen wizard-eis: een gekozen manifestation lore kan ook via een enhancement als Spell in a
+    // Bottle komen (de set-up bewaakt wanneer je er een mag kiezen).
+    if (army.manifestationLore) target.appendChild(loreCard("Manifestation lore", army.manifestationLore, "Cast", army.manifestationLore.universal));
     if (hasPriest && army.prayerLore) target.appendChild(loreCard("Prayer lore", army.prayerLore, "Chant"));
   }
 

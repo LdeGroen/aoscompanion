@@ -1289,17 +1289,23 @@ export function renderSetup(ctx) {
     const effLevel = (m, field) => parseInt(effectiveModel(army, m).model[field]) || 0;
     const hasWizard = army.models.some((m) => effLevel(m, "wizardLevel") > 0);
     const hasPriest = army.models.some((m) => effLevel(m, "priestLevel") > 0);
+    // Enhancements als Spell in a Bottle (KO), Fizzcap (Gloomspite) en Spell-Catcher Amulet
+    // (Tzeentch) gebruiken "the manifestation lore you picked during army composition": met zo'n
+    // enhancement mag je een manifestation lore kiezen, ook zonder wizards.
+    const grantsManif = (e) => /manifestation lore you picked/i.test(String(e?.description || ""));
+    const manifVia = army.models.flatMap((m) => (m.enhancements || []).filter(grantsManif).map((e) => e.name));
 
     const card = el(`<div class="card"><h2>Lores</h2><div data-content></div></div>`);
     app.appendChild(card);
     const content = card.querySelector("[data-content]");
 
-    if (!hasWizard && !hasPriest) {
+    if (!hasWizard && !hasPriest && !manifVia.length) {
       content.appendChild(el(`<p class="empty">Geen models met wizard level of priest level 1 of hoger — je kunt geen lores kiezen.</p>`));
       return;
     }
-    if (hasWizard) {
-      renderLoreEditor(content, "spell");
+    if (hasWizard) renderLoreEditor(content, "spell");
+    if (hasWizard || manifVia.length) {
+      if (!hasWizard) content.appendChild(el(`<p class="subtitle">Manifestation lore kiesbaar via ${manifVia.map(esc).join(", ")}.</p>`));
       renderLoreEditor(content, "manifestation");
     }
     if (hasPriest) {

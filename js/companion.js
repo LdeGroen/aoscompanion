@@ -1205,8 +1205,7 @@ export function renderCompanion(ctx) {
 
     // In de tegenstander-hero-phase ook de manifestation lore tonen (met
     // klikbare spell-namen) — in jouw hero phase staat hij al bij de wizards.
-    if (phaseKey === "hero" && owner === "enemy" && army.manifestationLore
-        && army.models.some((m) => wizLevel(m) > 0)) {
+    if (phaseKey === "hero" && owner === "enemy" && army.manifestationLore) {
       app.appendChild(el(`<h3>Manifestation lore</h3>`));
       app.appendChild(loreCard("Manifestation lore", army.manifestationLore, "Cast", army.manifestationLore.universal));
     }
@@ -1225,6 +1224,9 @@ export function renderCompanion(ctx) {
           makeClickable(card, m);
           app.appendChild(card);
         }
+        renderLoresDisplay();
+      } else if (army.manifestationLore) {
+        // Geen casters, wel een manifestation lore (via Spell in a Bottle e.d.)
         renderLoresDisplay();
       } else {
         app.appendChild(el(`<p class="empty">Geen models met wizard of priest level.</p>`));

@@ -547,6 +547,11 @@ laadt dezelfde URL.
   de faction-blob, manifestation uit faction + universal. Zelf een blanco lore maken in
   een leger kan niet meer. Een manifestation-lore kiezen synct meteen de warscrolls
   (`syncArmyManifestations`, `fromLore`).
+  Spell en manifestation lore zijn er alleen met een wizard, prayer lore alleen met een priest.
+  Uitzondering: een enhancement met "manifestation lore you picked" in de beschrijving maakt de
+  manifestation lore ook zonder wizard kiesbaar. Voorbeelden: Spell in a Bottle (KO), Fizzcap
+  (Gloomspite) en Spell-Catcher Amulet (Tzeentch). In een potje (`renderLoresDisplay`, de
+  hero phase) staat een gekozen manifestation lore er daarom altijd, zonder wizard-eis.
   Categorieën: artifact / heroicTrait / **monstrousTrait** / other. `enhancementFits`
   (enhancements.js) bepaalt geschiktheid op basis van het model-type én de keywords:
   een hero draagt naast "Hero" ook zijn eigen keyword-type (Infantry/Monster/…).
