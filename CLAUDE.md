@@ -74,6 +74,9 @@ laadt dezelfde URL.
     Firestorm, Smokescreen, Burning Vengeance, Legend of the Parch) hebben elk 3 stappen met
     een eigen naam (`Affray: …` / `Strike: …` / `Domination: …`, elk 5 VP) + beschrijving;
     geïmporteerd met `ko-import/seed-ghb-tactics.mjs` (vervangt `gamedata.tactics`).
+    Erbij als 7e kaart: **Scorched Earth** (GW Christmas Countdown, pdf van 10-12-2026), met de
+    ability "Set Ablaze" (`own-end`). Toegevoegd met `ko-import/add-tactic-scorched-earth.mjs`
+    (idempotent). ⚠️ `seed-ghb-tactics.mjs` opnieuw draaien gooit hem weer weg.
     ⚠️ **De GHB-data is niet tegen BSData/Sigdex te controleren**: BSData kent alleen "General's
     Handbook 2024-25", terwijl wij op 2026-27 zitten (geen fury/rage, geen Into the Fire e.d.).
     De **battleplan-namen** zijn wél verifieerbaar tegen de kaartjes in `cards/battleplans/*.jpg`
