@@ -3,7 +3,7 @@ export const AOS_FACTIONS = {
   // --- ORDER ---
   "Stormcast Eternals": ["Vanguard Wing", "Sentinels of the Bleak Citadels", "Thunderhead Host", "Lightning Echelon", "Sacrosanct Convocation"],
   "Cities of Sigmar": ["Stalwart Guardians", "Collegiate Exemplars", "Zealous Hordes", "Swift Reinforcements", "Thrall Warhost", "Grudgebound War Throng"],
-  "Seraphon": ["Thunderquake Starhost", "Eternal Starhost", "Shadowstrike Starhost", "Sunclaw Starhost"],
+  "Seraphon": ["Thunderquake Warhost", "Brightfang Warhost", "Shadowstrike Warhost", "Swiftfeather Warhost"],
   "Sylvaneth": ["Lords of the Clan", "Followers of Kurnoth", "Glade Defenders", "Outcasts"],
   "Lumineth Realm-lords": ["Scinari Council", "Pilgrims of Haixiah", "Warhost of Duality", "Aelementor Guardians"],
   "Daughters of Khaine": ["Coven of Blood", "Frenzied Devotees", "Cold-Hearted Murderers", "Fervent Ritualists"],
