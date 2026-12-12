@@ -892,6 +892,22 @@ details.card > summary h3 { margin: 0; }
 .new-game h4 { margin: 0 0 4px; color: var(--gold); }
 .round-card > summary .chip { margin-left: 6px; }
 @media (max-width: 480px) { .player-main { grid-template-columns: 1fr; } }
+/* Uitslagen van de hele ronde (alle pairings) */
+.pairings { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 8px; }
+.pairings h4 { margin: 0 0 2px; color: var(--gold); }
+.pairing-row { border-bottom: 1px dashed var(--border); padding: 6px 0; display: grid; gap: 4px; }
+.pairing-players { display: grid; grid-template-columns: 1fr auto 1fr auto; gap: 6px; align-items: center; }
+.pairing-players select { margin: 0; min-width: 0; }
+.pairing-players .vs { color: var(--text-dim, #999); font-size: 0.85rem; }
+.pairing-scores { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+.score-pair { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.score-pair label { margin: 0 2px 0 0; font-size: 0.8rem; min-width: 1.6em; }
+.pairing-scores input { width: 3.6em; margin: 0; padding: 4px 4px; text-align: center; }
+.team-total { margin-top: 8px; padding: 8px; border-radius: 8px; background: var(--bg-card-2); }
+.team-total > span:first-child { font-size: 1.05rem; margin-right: 8px; }
+.team-total strong { color: var(--gold); }
+.team-total.win { box-shadow: inset 3px 0 0 var(--green, #4caf50); }
+.team-total.loss { box-shadow: inset 3px 0 0 var(--red, #e53935); }
 
 /* --- CP en fury van beide spelers --- */
 .cp-pair { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; justify-content: flex-end; }

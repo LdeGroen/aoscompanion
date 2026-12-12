@@ -19,6 +19,10 @@ import { openModal } from "./modelview.js";
 // Speler = { id, name, faction, subfaction, armyName, isMe, armyId, listText, list }
 // Slot   = { id, name, armyId, opponentPlayerId, opponentName, battleplanId, battleplanName,
 //            game, done, archivedId }
+// Uitslagen van de hele ronde (alle games van beide teams, niet alleen die van jou):
+//   teamTournament: rounds[i].pairings   scrim: scrimRounds = [{ id, name, pairings }]
+//   Pairing = { id, mine, theirs (speler-id's), ourVP, oppVP, ourBT, oppBT (getal of null) }
+// Alles optioneel; het team met de meeste VP wint de ronde.
 //
 // Een slot speel je als gewone companion-game (state.tournamentRef = {kind:"team", eid, gid});
 // afgeronde games komen getagd met teamEventId in het archief. Alles behalve een naam mag
@@ -133,6 +137,130 @@ export function renderTeamGames(ctx) {
       if (diff > 0) w++; else if (diff < 0) l++; else d++;
     }
     return { w, l, d, vp };
+  }
+
+  // ---------- Uitslagen per ronde (alle games) ----------
+  const num = (v) => (v === null || v === undefined || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
+  const btCount = (list) => (list || []).reduce((n, t) => n + (t.scoredRounds || []).length, 0);
+  const teamRounds = (ev) => (ev.kind === "scrim" ? (ev.scrimRounds = ev.scrimRounds || []) : ev.rounds || []);
+  const oppTeamOf = (ev, round) => (ev.kind === "scrim" ? ev.opponents : round.opponentTeam);
+  function roundTotals(round) {
+    const t = { our: 0, opp: 0, ourBT: 0, oppBT: 0, filled: 0, rows: (round.pairings || []).length };
+    for (const p of round.pairings || []) {
+      if (num(p.ourVP) !== null || num(p.oppVP) !== null) t.filled++;
+      t.our += num(p.ourVP) || 0; t.opp += num(p.oppVP) || 0;
+      t.ourBT += num(p.ourBT) || 0; t.oppBT += num(p.oppBT) || 0;
+    }
+    t.result = !t.filled ? null : t.our > t.opp ? "win" : t.our < t.opp ? "loss" : "draw";
+    return t;
+  }
+  const RESULT_LABEL = { win: "Gewonnen", loss: "Verloren", draw: "Gelijk" };
+  function teamStanding(ev) {
+    const s = { w: 0, l: 0, d: 0, our: 0, opp: 0, ourBT: 0, oppBT: 0, rounds: 0 };
+    for (const r of teamRounds(ev)) {
+      const t = roundTotals(r);
+      if (!t.result) continue;
+      s.rounds++; s.our += t.our; s.opp += t.opp; s.ourBT += t.ourBT; s.oppBT += t.oppBT;
+      if (t.result === "win") s.w++; else if (t.result === "loss") s.l++; else s.d++;
+    }
+    return s;
+  }
+  // Jouw eigen afgeronde game vult jouw rij vanzelf (alleen zolang die nog leeg is).
+  function ownRecFor(ev, round, p) {
+    const me = ev.myTeam.players.find((x) => x.isMe);
+    if (!me || p.mine !== me.id) return null;
+    if (ev.kind !== "scrim") return round.done ? recFor(round) : null;
+    const g = [...(ev.games || [])].reverse().find((x) => x.done && x.opponentPlayerId === p.theirs);
+    return g ? recFor(g) : null;
+  }
+  function ensurePairings(ev, round) {
+    round.pairings = round.pairings || [];
+    if (!round.pairings.length) {
+      const me = ev.myTeam.players.find((x) => x.isMe);
+      for (let i = 0; i < ev.teamSize; i++) round.pairings.push({ id: uid(), mine: "", theirs: "", ourVP: null, oppVP: null, ourBT: null, oppBT: null });
+      // Bij een teamtoernooi weet je je eigen pairing vaak al.
+      if (me && ev.kind !== "scrim") { round.pairings[0].mine = me.id; round.pairings[0].theirs = round.opponentPlayerId || ""; }
+    }
+    let changed = false;
+    for (const p of round.pairings) {
+      const rec = [p.ourVP, p.oppVP, p.ourBT, p.oppBT].every((v) => num(v) === null) ? ownRecFor(ev, round, p) : null;
+      if (rec) { p.ourVP = rec.totals.player; p.oppVP = rec.totals.enemy; p.ourBT = btCount(rec.tactics); p.oppBT = btCount(rec.enemyTactics); changed = true; }
+    }
+    if (changed) saveSoon();
+  }
+  function roundSummaryHtml(ev, round) {
+    const t = roundTotals(round);
+    const ours = ev.myTeam?.name || "Wij", theirs = oppTeamOf(ev, round)?.name || "Tegenstanders";
+    if (!t.result) return `<span class="subtitle">Nog geen uitslagen ingevuld.</span>`;
+    return `<div class="team-total ${t.result}">
+      <span>${esc(ours)} <strong>${t.our}</strong> – <strong>${t.opp}</strong> ${esc(theirs)}</span>
+      <span class="chip tag">${RESULT_LABEL[t.result]}${t.filled < t.rows ? " (voorlopig)" : ""}</span>
+      <div class="subtitle">${t.filled} van ${t.rows} uitslagen · battle tactics ${t.ourBT} – ${t.oppBT}</div></div>`;
+  }
+  // Tabel met alle pairings van één ronde; alles optioneel.
+  function pairingsBlock(ev, round) {
+    ensurePairings(ev, round);
+    const oppTeam = oppTeamOf(ev, round) || { players: [] };
+    const box = el(`<div class="pairings"><h4>${icon("users", 14)} Uitslagen van de ronde</h4>
+      <p class="subtitle" style="margin:0 0 6px">Eindscores van alle games: VP en het aantal gehaalde battle tactics. Niets is verplicht.</p>
+      <div data-rows></div>
+      <div class="btnrow"><button class="small" data-addrow>${icon("plus")} Pairing toevoegen</button></div>
+      <div data-sum></div></div>`);
+    const rows = box.querySelector("[data-rows]");
+    const sum = box.querySelector("[data-sum]");
+    const redrawSum = () => { sum.innerHTML = roundSummaryHtml(ev, round); };
+    const opts = (players, sel) => `<option value="">—</option>` + players.filter((p) => p.name).map((p) =>
+      `<option value="${p.id}"${p.id === sel ? " selected" : ""}>${esc(p.name)}${p.faction ? " (" + esc(p.faction) + ")" : ""}</option>`).join("");
+    const numInput = (f, v, ph) => `<input type="number" inputmode="numeric" min="0" data-n="${f}" value="${num(v) ?? ""}" placeholder="${ph}" />`;
+    round.pairings.forEach((p, i) => {
+      const row = el(`<div class="pairing-row">
+        <div class="pairing-players"><select data-p="mine">${opts(ev.myTeam.players || [], p.mine)}</select>
+          <span class="vs">vs</span><select data-p="theirs">${opts(oppTeam.players || [], p.theirs)}</select>
+          <button class="danger small" data-del title="Pairing weghalen">${icon("trash")}</button></div>
+        <div class="pairing-scores">
+          <span class="score-pair"><label>VP</label>${numInput("ourVP", p.ourVP, "wij")}<span>–</span>${numInput("oppVP", p.oppVP, "zij")}</span>
+          <span class="score-pair"><label title="Gehaalde battle tactics">BT</label>${numInput("ourBT", p.ourBT, "wij")}<span>–</span>${numInput("oppBT", p.oppBT, "zij")}</span>
+        </div></div>`);
+      for (const s of row.querySelectorAll("[data-p]")) s.addEventListener("change", (e) => { p[s.dataset.p] = e.target.value; ensurePairings(ev, round); saveData(); draw(); });
+      for (const n of row.querySelectorAll("[data-n]")) n.addEventListener("input", (e) => { p[n.dataset.n] = num(e.target.value); redrawSum(); saveSoon(); });
+      row.querySelector("[data-del]").addEventListener("click", () => {
+        if ([p.ourVP, p.oppVP].some((v) => num(v) !== null) && !confirm("Deze uitslag weghalen?")) return;
+        round.pairings.splice(i, 1); saveData(); draw();
+      });
+      rows.appendChild(row);
+    });
+    box.querySelector("[data-addrow]").addEventListener("click", () => {
+      round.pairings.push({ id: uid(), mine: "", theirs: "", ourVP: null, oppVP: null, ourBT: null, oppBT: null });
+      saveData(); draw();
+    });
+    redrawSum();
+    return box;
+  }
+  // Scrimdag: rondes met alleen uitslagen (je eigen games staan los in de Games-kaart).
+  function scrimRoundsCard(ev) {
+    const card = el(`<div class="card"><h3>${icon("trophy", 16)} Rondes</h3><div data-rounds></div>
+      <div class="btnrow"><button class="small" data-add>${icon("plus")} Ronde toevoegen</button></div></div>`);
+    const box = card.querySelector("[data-rounds]");
+    const rounds = teamRounds(ev);
+    if (!rounds.length) box.appendChild(el(`<p class="empty">Nog geen rondes. Voeg een ronde toe om alle uitslagen van beide teams bij te houden.</p>`));
+    rounds.forEach((r, i) => {
+      const t = roundTotals(r);
+      const d = el(`<details class="card inner round-card"${t.result && t.filled === t.rows ? "" : " open"}>
+        <summary><strong>${esc(r.name || `Ronde ${i + 1}`)}</strong>${t.result ? ` <span class="chip tag">${t.our}–${t.opp} · ${RESULT_LABEL[t.result]}</span>` : ""}</summary>
+        <div data-p></div>
+        <div class="btnrow"><button class="danger small" data-del>${icon("trash")} Ronde weghalen</button></div></details>`);
+      d.querySelector("[data-p]").appendChild(pairingsBlock(ev, r));
+      d.querySelector("[data-del]").addEventListener("click", () => {
+        if (!confirm(`${r.name || "Deze ronde"} met alle uitslagen weghalen?`)) return;
+        rounds.splice(i, 1); saveData(); draw();
+      });
+      box.appendChild(d);
+    });
+    card.querySelector("[data-add]").addEventListener("click", () => {
+      rounds.push({ id: uid(), name: `Ronde ${rounds.length + 1}`, pairings: [] });
+      saveData(); draw();
+    });
+    return card;
   }
 
   function draw() {
@@ -298,6 +426,8 @@ export function renderTeamGames(ctx) {
   // ---------- Detail ----------
   function drawDetail(ev) {
     const isT = ev.kind === "teamTournament";
+    // Eerst de eigen afgeronde games in de rondes zetten, zodat de teamstand in de kop klopt.
+    for (const r of teamRounds(ev)) if ((r.pairings || []).length) ensurePairings(ev, r);
     const st = standing(ev);
     const meta = [fmtDate(ev.date), ev.location, ev.organization].filter(Boolean).map(esc).join(" · ");
     const head = el(`<div class="card">
@@ -307,10 +437,21 @@ export function renderTeamGames(ctx) {
       </div>
       <div class="subtitle">${kindLabel(ev)} · teams van ${ev.teamSize}${isT && ev.myTeam?.name ? ` · team ${esc(ev.myTeam.name)}` : ""}${isT ? ` · ${(ev.rounds || []).length} rondes · ${esc(armyName(ev.armyId) || "geen leger")}` : ""}</div>
       ${meta ? `<div class="subtitle">${meta}</div>` : ""}
-      <div class="scoreline" style="justify-content:flex-start;gap:16px;padding-top:10px">
+      <div class="subtitle" style="margin-top:8px">Jouw games</div>
+      <div class="scoreline" style="justify-content:flex-start;gap:16px">
         <span>Gewonnen <strong>${st.w}</strong></span><span>Verloren <strong>${st.l}</strong></span>
         <span>Gelijk <strong>${st.d}</strong></span><span>VP <strong>${st.vp}</strong></span>
       </div>
+      ${(() => {
+        const ts = teamStanding(ev);
+        if (!ts.rounds) return "";
+        return `<div class="subtitle" style="margin-top:8px">Team, per ronde (meeste VP wint)</div>
+          <div class="scoreline" style="justify-content:flex-start;gap:16px">
+            <span>Rondes gewonnen <strong>${ts.w}</strong></span><span>Verloren <strong>${ts.l}</strong></span>
+            <span>Gelijk <strong>${ts.d}</strong></span><span>VP <strong>${ts.our}–${ts.opp}</strong></span>
+            <span>BT <strong>${ts.ourBT}–${ts.oppBT}</strong></span>
+          </div>`;
+      })()}
     </div>`);
     head.querySelector("[data-meta]").addEventListener("click", () => { editingMeta = true; draw(); });
     app.appendChild(head);
@@ -330,6 +471,7 @@ export function renderTeamGames(ctx) {
     } else {
       app.appendChild(teamCard(ev.opponents, { title: `Tegenstanders${ev.opponents?.name ? " — " + ev.opponents.name : ""}`, size: ev.teamSize, withName: true, open: !ev.opponents.players.some((p) => p.name) }));
       app.appendChild(scrimGamesCard(ev));
+      app.appendChild(scrimRoundsCard(ev));
     }
 
     const del = el(`<div class="btnrow" style="margin-top:16px"><button class="danger small">${icon("trash")} ${kindLabel(ev)} verwijderen</button></div>`);
@@ -556,6 +698,7 @@ export function renderTeamGames(ctx) {
     const card = el(`<details class="card round-card" ${r.done ? "" : "open"}>
       <summary><h3 style="display:inline">Ronde ${i + 1}${r.opponentTeam.name ? ` — vs ${esc(r.opponentTeam.name)}` : ""}</h3>
         <span class="chip tag${r.done ? "" : " dim"}">${st.chip}</span>
+        ${(() => { const t = roundTotals(r); return t.result ? `<span class="chip tag">Team ${t.our}–${t.opp} · ${RESULT_LABEL[t.result]}</span>` : ""; })()}
         <div class="subtitle">${me ? `jij tegen ${esc(oppLabel(me))} · ` : r.opponentName ? `jij tegen ${esc(r.opponentName)} · ` : ""}${st.html}</div></summary>
       <label>Tegenstanderteam</label>
       <input type="text" data-team value="${esc(r.opponentTeam.name || "")}" placeholder="naam van het team (mag later)" />
@@ -566,6 +709,7 @@ export function renderTeamGames(ctx) {
         <div><label>…of alleen een naam</label><input type="text" data-oppname value="${esc(r.opponentName || "")}" placeholder="naam" /></div>
       </div>
       <div data-bp></div>
+      <div data-pairings></div>
       <label>Notities bij deze ronde</label>
       <textarea data-notes style="min-height:60px" placeholder="Pairing-keuzes, wat je opviel…">${esc(r.notes || "")}</textarea>
       <div class="btnrow"><button class="primary small" data-play>${st.btn}</button></div>
@@ -590,6 +734,7 @@ export function renderTeamGames(ctx) {
     card.querySelector("[data-oppname]").addEventListener("input", (e) => { r.opponentName = e.target.value; saveSoon(); });
     card.querySelector("[data-notes]").addEventListener("input", (e) => { r.notes = e.target.value; saveSoon(); });
     bpControls(r, card.querySelector("[data-bp]"));
+    card.querySelector("[data-pairings]").appendChild(pairingsBlock(ev, r));
     card.querySelector("[data-play]").addEventListener("click", () => play(ev, r));
     return card;
   }

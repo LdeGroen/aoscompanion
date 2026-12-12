@@ -711,6 +711,21 @@ teamSize, notes, myTeam: {name, players}, …}]`.
   `LIST_KEYS` van de sync.
 - Keuzelijsten met spelers van de tegenstander worden bij openen vers gevuld: je typt die namen
   vaak net erboven in, zonder dat het scherm opnieuw getekend wordt.
+- **Uitslagen van de hele ronde** (dec 2026): per ronde alle games van beide teams, niet alleen
+  die van jou.
+  - Opslag: bij een teamtoernooi `rounds[i].pairings`, bij een scrimdag een eigen lijst
+    `scrimRounds = [{id, name, pairings}]`, kaart "Rondes" met "Ronde toevoegen".
+  - Pairing = `{id, mine, theirs, ourVP, oppVP, ourBT, oppBT}`; BT is het aantal gehaalde battle
+    tactics. Alles optioneel (`null`). Een nieuwe ronde krijgt `teamSize` lege rijen; bij een
+    teamtoernooi staat in de eerste rij al jij tegen `opponentPlayerId`.
+  - `roundTotals`: het team met de meeste VP wint de ronde. "Voorlopig" zolang niet elke rij een
+    uitslag heeft.
+  - `teamStanding` geeft rondes W/V/G plus VP en BT van beide teams. De kop van het event toont
+    die onder "Team, per ronde", naast "Jouw games" (de eigen gespeelde games).
+  - `ensurePairings` vult jouw rij uit je afgeronde game: VP uit `rec.totals`, BT = aantal
+    `scoredRounds` van `tactics`/`enemyTactics`. Alleen zolang die rij nog leeg is.
+    - Teamtoernooi: de game van die ronde.
+    - Scrimdag: de laatste afgeronde game tegen de gekozen tegenstander.
 
 ## Startscherm: favorieten en groepen (`renderHome` in app.js)
 Twee velden op het leger zelf (synct dus mee): `army.favorite` (true of afwezig) en
