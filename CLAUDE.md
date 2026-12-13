@@ -715,7 +715,7 @@ teamSize, notes, myTeam: {name, players}, …}]`.
   die van jou.
   - Opslag: bij een teamtoernooi `rounds[i].pairings`, bij een scrimdag een eigen lijst
     `scrimRounds = [{id, name, pairings}]`, kaart "Rondes" met "Ronde toevoegen".
-  - Pairing = `{id, mine, theirs, ourVP, oppVP, ourBT, oppBT}`; BT is het aantal gehaalde battle
+  - Pairing = `{id, mine, theirs, battleplanId, battleplanName, ourVP, oppVP, ourBT, oppBT}`; BT is het aantal gehaalde battle
     tactics. Alles optioneel (`null`). Een nieuwe ronde krijgt `teamSize` lege rijen; bij een
     teamtoernooi staat in de eerste rij al jij tegen `opponentPlayerId`.
   - `roundTotals`: het team met de meeste VP wint de ronde. "Voorlopig" zolang niet elke rij een
@@ -724,6 +724,10 @@ teamSize, notes, myTeam: {name, players}, …}]`.
     die onder "Team, per ronde", naast "Jouw games" (de eigen gespeelde games).
   - `ensurePairings` vult jouw rij uit je afgeronde game: VP uit `rec.totals`, BT = aantal
     `scoredRounds` van `tactics`/`enemyTactics`. Alleen zolang die rij nog leeg is.
+  - Battleplan per pairing (`battleplanId`/`battleplanName`, keuzelijst onder de spelers). Niet
+    hard verplicht, maar een lege keuze krijgt een rode rand en de samenvatting meldt "N zonder
+    battleplan". `ensurePairings` vult het vooraf in: bij een teamtoernooi met het battleplan van
+    de ronde, bij een scrimdag in jouw rij met dat van jouw game tegen dezelfde tegenstander.
     - Teamtoernooi: de game van die ronde.
     - Scrimdag: de laatste afgeronde game tegen de gekozen tegenstander.
 

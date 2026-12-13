@@ -21,7 +21,7 @@ import { openModal } from "./modelview.js";
 //            game, done, archivedId }
 // Uitslagen van de hele ronde (alle games van beide teams, niet alleen die van jou):
 //   teamTournament: rounds[i].pairings   scrim: scrimRounds = [{ id, name, pairings }]
-//   Pairing = { id, mine, theirs (speler-id's), ourVP, oppVP, ourBT, oppBT (getal of null) }
+//   Pairing = { id, mine, theirs (speler-id's), battleplanId, battleplanName, ourVP, oppVP, ourBT, oppBT (getal of null) }
 // Alles optioneel; het team met de meeste VP wint de ronde.
 //
 // Een slot speel je als gewone companion-game (state.tournamentRef = {kind:"team", eid, gid});
@@ -145,8 +145,9 @@ export function renderTeamGames(ctx) {
   const teamRounds = (ev) => (ev.kind === "scrim" ? (ev.scrimRounds = ev.scrimRounds || []) : ev.rounds || []);
   const oppTeamOf = (ev, round) => (ev.kind === "scrim" ? ev.opponents : round.opponentTeam);
   function roundTotals(round) {
-    const t = { our: 0, opp: 0, ourBT: 0, oppBT: 0, filled: 0, rows: (round.pairings || []).length };
+    const t = { our: 0, opp: 0, ourBT: 0, oppBT: 0, filled: 0, noBP: 0, rows: (round.pairings || []).length };
     for (const p of round.pairings || []) {
+      if (!p.battleplanId) t.noBP++;
       if (num(p.ourVP) !== null || num(p.oppVP) !== null) t.filled++;
       t.our += num(p.ourVP) || 0; t.opp += num(p.oppVP) || 0;
       t.ourBT += num(p.ourBT) || 0; t.oppBT += num(p.oppBT) || 0;
@@ -173,16 +174,30 @@ export function renderTeamGames(ctx) {
     const g = [...(ev.games || [])].reverse().find((x) => x.done && x.opponentPlayerId === p.theirs);
     return g ? recFor(g) : null;
   }
+  const blankPairing = () => ({ id: uid(), mine: "", theirs: "", battleplanId: "", battleplanName: "", ourVP: null, oppVP: null, ourBT: null, oppBT: null });
+  // Battleplan dat we al kennen voor deze pairing: bij een teamtoernooi dat van de ronde,
+  // bij een scrimdag dat van jouw eigen game tegen deze tegenstander.
+  function knownBattleplan(ev, round, p) {
+    if (ev.kind !== "scrim") return round.battleplanId ? { id: round.battleplanId, name: round.battleplanName || "" } : null;
+    const me = ev.myTeam.players.find((x) => x.isMe);
+    if (!me || p.mine !== me.id || !p.theirs) return null;
+    const g = [...(ev.games || [])].reverse().find((x) => x.opponentPlayerId === p.theirs && x.battleplanId);
+    return g ? { id: g.battleplanId, name: g.battleplanName || "" } : null;
+  }
   function ensurePairings(ev, round) {
     round.pairings = round.pairings || [];
     if (!round.pairings.length) {
       const me = ev.myTeam.players.find((x) => x.isMe);
-      for (let i = 0; i < ev.teamSize; i++) round.pairings.push({ id: uid(), mine: "", theirs: "", ourVP: null, oppVP: null, ourBT: null, oppBT: null });
+      for (let i = 0; i < ev.teamSize; i++) round.pairings.push(blankPairing());
       // Bij een teamtoernooi weet je je eigen pairing vaak al.
       if (me && ev.kind !== "scrim") { round.pairings[0].mine = me.id; round.pairings[0].theirs = round.opponentPlayerId || ""; }
     }
     let changed = false;
     for (const p of round.pairings) {
+      if (!p.battleplanId) {
+        const bp = knownBattleplan(ev, round, p);
+        if (bp) { p.battleplanId = bp.id; p.battleplanName = bp.name; changed = true; }
+      }
       const rec = [p.ourVP, p.oppVP, p.ourBT, p.oppBT].every((v) => num(v) === null) ? ownRecFor(ev, round, p) : null;
       if (rec) { p.ourVP = rec.totals.player; p.oppVP = rec.totals.enemy; p.ourBT = btCount(rec.tactics); p.oppBT = btCount(rec.enemyTactics); changed = true; }
     }
@@ -195,14 +210,14 @@ export function renderTeamGames(ctx) {
     return `<div class="team-total ${t.result}">
       <span>${esc(ours)} <strong>${t.our}</strong> – <strong>${t.opp}</strong> ${esc(theirs)}</span>
       <span class="chip tag">${RESULT_LABEL[t.result]}${t.filled < t.rows ? " (voorlopig)" : ""}</span>
-      <div class="subtitle">${t.filled} van ${t.rows} uitslagen · battle tactics ${t.ourBT} – ${t.oppBT}</div></div>`;
+      <div class="subtitle">${t.filled} van ${t.rows} uitslagen · battle tactics ${t.ourBT} – ${t.oppBT}${t.noBP ? ` · <span class="bp-missing-text">${t.noBP} zonder battleplan</span>` : ""}</div></div>`;
   }
   // Tabel met alle pairings van één ronde; alles optioneel.
   function pairingsBlock(ev, round) {
     ensurePairings(ev, round);
     const oppTeam = oppTeamOf(ev, round) || { players: [] };
     const box = el(`<div class="pairings"><h4>${icon("users", 14)} Uitslagen van de ronde</h4>
-      <p class="subtitle" style="margin:0 0 6px">Eindscores van alle games: VP en het aantal gehaalde battle tactics. Niets is verplicht.</p>
+      <p class="subtitle" style="margin:0 0 6px">Per game het battleplan en de eindscore: VP en het aantal gehaalde battle tactics.</p>
       <div data-rows></div>
       <div class="btnrow"><button class="small" data-addrow>${icon("plus")} Pairing toevoegen</button></div>
       <div data-sum></div></div>`);
@@ -212,16 +227,28 @@ export function renderTeamGames(ctx) {
     const opts = (players, sel) => `<option value="">—</option>` + players.filter((p) => p.name).map((p) =>
       `<option value="${p.id}"${p.id === sel ? " selected" : ""}>${esc(p.name)}${p.faction ? " (" + esc(p.faction) + ")" : ""}</option>`).join("");
     const numInput = (f, v, ph) => `<input type="number" inputmode="numeric" min="0" data-n="${f}" value="${num(v) ?? ""}" placeholder="${ph}" />`;
+    const pairingBp = (p) => {
+      const known = (battleplans || []).some((b) => b.id === p.battleplanId);
+      return `<option value="">— kies battleplan —</option>` +
+        (p.battleplanId && !known ? `<option value="${esc(p.battleplanId)}" selected>${esc(p.battleplanName || p.battleplanId)}</option>` : "") +
+        (battleplans || []).map((b) => `<option value="${esc(b.id)}"${b.id === p.battleplanId ? " selected" : ""}>${esc(b.name)}</option>`).join("");
+    };
     round.pairings.forEach((p, i) => {
       const row = el(`<div class="pairing-row">
         <div class="pairing-players"><select data-p="mine">${opts(ev.myTeam.players || [], p.mine)}</select>
           <span class="vs">vs</span><select data-p="theirs">${opts(oppTeam.players || [], p.theirs)}</select>
           <button class="danger small" data-del title="Pairing weghalen">${icon("trash")}</button></div>
+        <div class="pairing-bp"><select data-bp class="${p.battleplanId ? "" : "bp-missing"}" title="Battleplan van deze game">${pairingBp(p)}</select></div>
         <div class="pairing-scores">
           <span class="score-pair"><label>VP</label>${numInput("ourVP", p.ourVP, "wij")}<span>–</span>${numInput("oppVP", p.oppVP, "zij")}</span>
           <span class="score-pair"><label title="Gehaalde battle tactics">BT</label>${numInput("ourBT", p.ourBT, "wij")}<span>–</span>${numInput("oppBT", p.oppBT, "zij")}</span>
         </div></div>`);
       for (const s of row.querySelectorAll("[data-p]")) s.addEventListener("change", (e) => { p[s.dataset.p] = e.target.value; ensurePairings(ev, round); saveData(); draw(); });
+      row.querySelector("[data-bp]").addEventListener("change", (e) => {
+        const c = (battleplans || []).find((b) => b.id === e.target.value);
+        p.battleplanId = c ? c.id : ""; p.battleplanName = c ? c.name : "";
+        e.target.classList.toggle("bp-missing", !p.battleplanId); redrawSum(); saveSoon();
+      });
       for (const n of row.querySelectorAll("[data-n]")) n.addEventListener("input", (e) => { p[n.dataset.n] = num(e.target.value); redrawSum(); saveSoon(); });
       row.querySelector("[data-del]").addEventListener("click", () => {
         if ([p.ourVP, p.oppVP].some((v) => num(v) !== null) && !confirm("Deze uitslag weghalen?")) return;
@@ -230,7 +257,7 @@ export function renderTeamGames(ctx) {
       rows.appendChild(row);
     });
     box.querySelector("[data-addrow]").addEventListener("click", () => {
-      round.pairings.push({ id: uid(), mine: "", theirs: "", ourVP: null, oppVP: null, ourBT: null, oppBT: null });
+      round.pairings.push(blankPairing());
       saveData(); draw();
     });
     redrawSum();
