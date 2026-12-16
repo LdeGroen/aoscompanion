@@ -1208,6 +1208,20 @@ de Sigdex-stand van de vorige keer in `dbsync/basis.json`.
   - Kopieën in opgeslagen legers zijn bijgewerkt als ze niet zelf aangepast waren.
   - Nieuw: de universal enhancements "Sparks of Aqshy" (Tinderbox Charge, Magma-Tunnel Map en
     Rage Runes; artefacts, alleen heroes, niet in een RoR).
+- **GW Battle Profiles + Rules Updates december 2026** (16-12-2026), ingevoerd vóór Sigdex ze had:
+  - `ko-import/apply-dec2026.mjs` (REPORT/Pi, idempotent): punten uit `dec-points.json` (249 in 25
+    facties + 23 RoR's; alleen gezet als de oude waarde klopt) en 26 regelteksten uit
+    `dec2026-rules.mjs` (alleen items met de badge NEW/UPDATED), plus de kopieën van die teksten in
+    opgeslagen legers. Daarna `update-army-points.mjs` en `rulesarchive.mjs diff`.
+  - De puntenlijst is gemaakt door de punten-pdf (`pdftotext -raw`, per faction en per
+    HEROES/UNITS/TYPE-tabel, SoA-blokken apart) naast de database te leggen. Een wijziging telde
+    alleen als oud + de delta uit de pdf ("(-10)") precies het nieuwe getal gaf; de rest bleken valse
+    treffers ("Royal Zombie Dragon" binnen "… on Royal Zombie Dragon").
+  - Regelarchief: elke faction en de renown-blob vooraf gesnapshot ("vóór Battle Profiles december 2026").
+  - ⚠ dbsync werkt op Sigdex-verschillen. Verandert Sigdex een van deze units om een andere reden
+    vóór het de update heeft, dan zet de nacht de oude punten/tekst terug. Na de Sigdex-update even
+    controleren.
+  - GW schrijft in Nurgle's Menagerie "Power Trough"; ingevoerd als het universele command 'Power Through'.
 - **Sigdex-server 4.2.1** (7-12-2026) zet bij elk leger `upgrades.armyChoices`, meestal leeg. De
   vingerafdruk negeert een lege; anders leek elke AoR gewijzigd.
 - dbsync onthoudt welke `db.json.bak-*` zijn eigen runs maakten (`dbsync/backups.json`) en ruimt
