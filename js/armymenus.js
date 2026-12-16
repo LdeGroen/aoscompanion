@@ -219,6 +219,65 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
     openModal(wrap, el);
   }
 
+  // Abilities die bij elkaar horen via een ability-keyword (bijv. alle Temptations van
+  // Hedonites of Slaanesh): uit battle traits, de formation, warscrolls, enhancements en lores.
+  // `models` = welke units meetellen. Geeft [{title, items: [{ab, owners: [model]}]}].
+  const hasKw = (ab, kw) => (ab?.keywords || []).some((k) => String(k).toLowerCase() === kw.toLowerCase());
+  function collectKeyword(kw, models) {
+    const groups = [];
+    const add = (title, list) => { if (list.length) groups.push({ title, items: list }); };
+    add(army.aor ? `Army of Renown — ${army.aor}` : "Battle traits", (army.factionRules || []).filter((r) => hasKw(r, kw)).map((ab) => ({ ab, owners: [] })));
+    add(`Battle formation${army.subfaction ? " — " + army.subfaction : ""}`, (army.subfactionRules || []).filter((r) => hasKw(r, kw)).map((ab) => ({ ab, owners: [] })));
+    // Warscrolls: dezelfde ability van meerdere units van één warscroll maar één keer tonen.
+    const byKey = new Map();
+    for (const m of models) {
+      for (const ab of eff(m).model.abilities || []) {
+        if (!hasKw(ab, kw)) continue;
+        const key = `${m.name}|${ab.name}`;
+        if (byKey.has(key)) byKey.get(key).owners.push(m);
+        else byKey.set(key, { ab, owners: [m] });
+      }
+    }
+    add("Warscrolls", [...byKey.values()]);
+    const enh = [];
+    for (const m of models) for (const e of eff(m).enhancements || []) if (hasKw(e, kw)) enh.push({ ab: e, owners: [m] });
+    add("Enhancements", enh);
+    const lores = [];
+    for (const k of ["spellLore", "prayerLore", "manifestationLore"]) {
+      for (const e of army[k]?.entries || []) if (hasKw(e, kw)) lores.push({ ab: e, owners: [], from: army[k].name });
+    }
+    add("Lores", lores);
+    return groups;
+  }
+  // Welke keyword-knoppen er zijn. Alleen zichtbaar als het leger zulke abilities heeft.
+  const KEYWORD_MENUS = [{ id: "temptations", keyword: "Temptation", label: "Temptations", icon: "heart" }];
+  const keywordMenus = () => KEYWORD_MENUS.filter((k) => collectKeyword(k.keyword, army.models).length);
+
+  function showKeywordMenu(k) {
+    const groups = collectKeyword(k.keyword, activeModels());
+    const wrap = el(`<div><h2>${icon(k.icon)} ${esc(k.label)}</h2>
+      <p class="subtitle">Alle abilities met het keyword ${esc(k.keyword)} in dit leger${game ? " (units die nog meedoen)" : ""}.</p>
+      <div data-body></div></div>`);
+    const body = wrap.querySelector("[data-body]");
+    for (const g of groups) {
+      body.appendChild(el(`<h3>${esc(g.title)}</h3>`));
+      for (const { ab, owners, from } of g.items) {
+        const names = [...new Set(owners.map((m) => m.name))];
+        const extra = owners.length > names.length ? ` (${owners.length}×)` : "";
+        const card = el(`<div class="ability ${owners.length ? "" : "faction"}">
+          ${names.length ? `<div class="owner">${esc(names.join(", "))}${extra}</div>` : ""}
+          <span class="aname">${esc(ab.name)}</span>${from ? ` <span class="asrc">— ${esc(from)}</span>` : ""}
+          ${ab.oncePerBattle ? ' <span class="chip tag">Once per battle</span>' : ""}
+          ${abilityBodyHtml(ab, esc)}
+        </div>`);
+        if (owners.length) makeClickable(card, owners[0]);
+        body.appendChild(card);
+      }
+    }
+    if (!body.children.length) body.appendChild(el(`<p class="empty">Geen ${esc(k.label.toLowerCase())} (meer) beschikbaar.</p>`));
+    openModal(wrap, el);
+  }
+
   // Alle models in één lijst — klik voor de popup. In een potje kun je een unit
   // ook uit/aan zetten zodat hij uit de battle verdwijnt of weer meedoet.
   function showUnitsMenu() {
@@ -412,6 +471,7 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
       <button class="small" data-menu="spells">${icon("zap")} Spells</button>
       <button class="small" data-menu="rules">${icon("book")} Rules</button>
       <button class="small" data-menu="enh">${icon("star")} Enhancements</button>
+      ${keywordMenus().map((k) => `<button class="small" data-menu="kw:${k.id}">${icon(k.icon)} ${esc(k.label)}</button>`).join("")}
       <button class="small" data-menu="units">${icon("users")} Units</button>
       <button class="small" data-menu="regiments">${icon("layers")} Regiments</button>`;
   }
@@ -421,12 +481,16 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
     enh: showEnhancementsMenu, units: showUnitsMenu, regiments: showRegimentsMenu,
   };
   function wireButtons(root) {
-    for (const b of root.querySelectorAll("[data-menu]")) b.addEventListener("click", () => ACTIONS[b.dataset.menu]());
+    for (const b of root.querySelectorAll("[data-menu]")) {
+      const id = b.dataset.menu;
+      const kw = id.startsWith("kw:") && KEYWORD_MENUS.find((k) => k.id === id.slice(3));
+      b.addEventListener("click", () => (kw ? showKeywordMenu(kw) : ACTIONS[id]()));
+    }
   }
 
   return {
     buttonsHtml, wireButtons, makeClickable, loreCard, showModelPopup, showTacticSteps, enhDetail, renderLoresDisplay,
     showTacticsMenu, showSpellsMenu, showRulesMenu, showEnhancementsMenu, showUnitsMenu, showRegimentsMenu,
-    showBattleplanMenu, showOpponentMenu, openDamage,
+    showBattleplanMenu, showOpponentMenu, openDamage, showKeywordMenu,
   };
 }

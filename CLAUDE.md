@@ -814,6 +814,11 @@ in Units niets uit/aan zetten, rekent Schade op een rekenblad zonder tegenstande
 (alleen deze sessie), en ontbreken Tegenstander/Battleplan/Einde spel. **Loopt er een potje**
 met dit leger, dan staan die er wel. (Een toernooigame staat op het toernooi en niet op
 `army.game`; die ziet de set-up dus niet.)
+- **Keyword-knoppen** (`KEYWORD_MENUS`, Luc 16-12-2026): een knop die alle abilities met één
+  ability-keyword bij elkaar zet: battle traits/AoR, formation, warscrolls (actieve units, één keer
+  per warscroll), enhancements op je units en lore-entries. Nu alleen **Temptations** (keyword
+  `Temptation`, Hedonites of Slaanesh). De knop staat er alleen als het leger zulke abilities heeft.
+  Een nieuw keyword is één regel extra in `KEYWORD_MENUS`.
 
 ## Companion: topbar-knoppen + enhancement-volgorde
 - **Battle tactics-knop** in de companion-topbar (naast Tegenstander): `showTacticsMenu` toont jouw
