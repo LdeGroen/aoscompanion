@@ -1,4 +1,4 @@
-import { phaseLabel, enhancementCategoryLabel } from "./factions.js";
+import { phaseLabel, enhancementCategoryLabel, PHASES } from "./factions.js";
 import { effectiveModel, modLabel } from "./enhancements.js";
 import { icon } from "./icons.js";
 import { openModal, buildModelPopupContent } from "./modelview.js";
@@ -253,26 +253,46 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
   const KEYWORD_MENUS = [{ id: "temptations", keyword: "Temptation", label: "Temptations", icon: "heart" }];
   const keywordMenus = () => KEYWORD_MENUS.filter((k) => collectKeyword(k.keyword, army.models).length);
 
+  // Gesorteerd per phase in speelvolgorde (deployment → start of battle round → start of turn →
+  // hero → … → end of turn). Eigen/enemy-varianten van dezelfde phase vallen samen; een ability
+  // die in meerdere phases kan, staat onder elk daarvan. Zonder phase (passives) komt achteraan.
+  const PHASE_ORDER = [
+    { key: "deployment", label: "Deployment" },
+    { key: "startOfRound", label: "Start of Battle Round" },
+    ...PHASES.map((p) => ({ key: p.key, label: p.label })),
+  ];
+  const phaseType = (key) => String(key).replace(/^(own|enemy)-/, "");
   function showKeywordMenu(k) {
     const groups = collectKeyword(k.keyword, activeModels());
     const wrap = el(`<div><h2>${icon(k.icon)} ${esc(k.label)}</h2>
-      <p class="subtitle">Alle abilities met het keyword ${esc(k.keyword)} in dit leger${game ? " (units die nog meedoen)" : ""}.</p>
+      <p class="subtitle">Alle abilities met het keyword ${esc(k.keyword)} in dit leger${game ? " (units die nog meedoen)" : ""}, per phase in de volgorde van het spel.</p>
       <div data-body></div></div>`);
     const body = wrap.querySelector("[data-body]");
-    for (const g of groups) {
-      body.appendChild(el(`<h3>${esc(g.title)}</h3>`));
-      for (const { ab, owners, from } of g.items) {
-        const names = [...new Set(owners.map((m) => m.name))];
-        const extra = owners.length > names.length ? ` (${owners.length}×)` : "";
-        const card = el(`<div class="ability ${owners.length ? "" : "faction"}">
-          ${names.length ? `<div class="owner">${esc(names.join(", "))}${extra}</div>` : ""}
-          <span class="aname">${esc(ab.name)}</span>${from ? ` <span class="asrc">— ${esc(from)}</span>` : ""}
-          ${ab.oncePerBattle ? ' <span class="chip tag">Once per battle</span>' : ""}
-          ${abilityBodyHtml(ab, esc)}
-        </div>`);
-        if (owners.length) makeClickable(card, owners[0]);
-        body.appendChild(card);
-      }
+    const items = groups.flatMap((g) => g.items.map((it) => ({ ...it, source: g.title })));
+    const card = ({ ab, owners, from, source }) => {
+      const names = [...new Set(owners.map((m) => m.name))];
+      const extra = owners.length > names.length ? ` (${owners.length}×)` : "";
+      const who = names.length ? `${names.join(", ")}${extra}` : source.replace(/^Battle traits$/, "Battle trait");
+      const node = el(`<div class="ability ${owners.length ? "" : "faction"}">
+        <div class="owner">${esc(who)}</div>
+        <span class="aname">${esc(ab.name)}</span>${from ? ` <span class="asrc">— ${esc(from)}</span>` : ""}
+        ${ab.oncePerBattle ? ' <span class="chip tag">Once per battle</span>' : ""}
+        ${abilityBodyHtml(ab, esc)}
+      </div>`);
+      if (owners.length) makeClickable(node, owners[0]);
+      return node;
+    };
+    const known = new Set(PHASE_ORDER.map((p) => p.key));
+    for (const ph of PHASE_ORDER) {
+      const inPhase = items.filter((it) => (it.ab.phases || []).some((p) => phaseType(p) === ph.key));
+      if (!inPhase.length) continue;
+      body.appendChild(el(`<h3>${esc(ph.label)}</h3>`));
+      for (const it of inPhase) body.appendChild(card(it));
+    }
+    const rest = items.filter((it) => !(it.ab.phases || []).some((p) => known.has(phaseType(p))));
+    if (rest.length) {
+      body.appendChild(el(`<h3>Zonder vaste phase</h3>`));
+      for (const it of rest) body.appendChild(card(it));
     }
     if (!body.children.length) body.appendChild(el(`<p class="empty">Geen ${esc(k.label.toLowerCase())} (meer) beschikbaar.</p>`));
     openModal(wrap, el);
