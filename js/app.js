@@ -29,10 +29,73 @@ const state = {
   armyId: null,
 };
 
-export function navigate(screen, opts = {}) {
+// ---------- Adres per pagina (Luc 19-12-2026) ----------
+// Elke pagina staat in de hash van de url, bijv. `#/setup?armyId=…&setupReturn=home`. Bij
+// verversen opent de app daardoor dezelfde pagina weer, en de terugknop (browser, Android)
+// gaat naar de vorige pagina. Een hash in plaats van een pad, zodat GitHub Pages en de Pi geen
+// server-instellingen nodig hebben. Alleen de keuzes die bij navigate() horen staan erin;
+// wat een scherm intern onthoudt (gekozen tab, open kaartje) niet.
+const SCREENS = ["home", "admin", "armyview", "opponents", "inspiration", "setup", "companion", "database",
+  "archive", "stats", "dbupdates", "tournament", "teamgames"];
+const ROUTE_KEYS = ["armyId", "setupReturn", "viewReturn", "dbReturn", "dbUpdatesReturn", "tournamentOpenId", "teamOpenId", "tournamentRef"];
+// Welke van die keuzes bij welk scherm in de url horen (de rest blijft wel in `state`).
+const SCREEN_KEYS = {
+  setup: ["armyId", "setupReturn"], armyview: ["armyId", "viewReturn"],
+  companion: ["armyId", "tournamentRef", "teamOpenId"], database: ["armyId", "dbReturn"],
+  dbupdates: ["dbUpdatesReturn"], tournament: ["tournamentOpenId"], teamgames: ["teamOpenId"],
+};
+function routeHash() {
+  if (!SCREENS.includes(state.screen)) return "";
+  const q = new URLSearchParams();
+  for (const k of SCREEN_KEYS[state.screen] || []) {
+    const v = state[k];
+    if (v === null || v === undefined || v === "") continue;
+    q.set(k, typeof v === "object" ? JSON.stringify(v) : String(v));
+  }
+  const qs = q.toString();
+  return `#/${state.screen}${qs ? "?" + qs : ""}`;
+}
+function parseRoute(hash) {
+  const m = /^#\/([a-z]+)(?:\?(.*))?$/i.exec(hash || "");
+  if (!m || !SCREENS.includes(m[1])) return null;
+  const opts = {};
+  for (const [k, v] of new URLSearchParams(m[2] || "")) {
+    if (!ROUTE_KEYS.includes(k)) continue;
+    if (k === "tournamentRef") { try { opts[k] = JSON.parse(v); } catch { /* kapotte link */ } } else opts[k] = v;
+  }
+  return { screen: m[1], opts };
+}
+// Bestaat wat de link noemt nog? Anders naar het startscherm (bijv. een verwijderd leger).
+function routeValid(r) {
+  if (r.screen === "admin" && !state.user?.isAdmin) return false;
+  if (["setup", "armyview", "companion"].includes(r.screen) && !store.findArmy(state.data, r.opts.armyId)) return false;
+  return true;
+}
+function syncUrl(replace) {
+  const hash = routeHash();
+  const url = hash || location.pathname + location.search;
+  if ((location.hash || "") === hash) return;
+  history[replace ? "replaceState" : "pushState"](null, "", url);
+}
+// De pagina waar de app mee geopend werd (lezen vóór de login hem overschrijft).
+let initialRoute = parseRoute(location.hash);
+
+export function navigate(screen, opts = {}, { replace = false } = {}) {
   Object.assign(state, opts, { screen });
+  syncUrl(replace || screen === "login");
   render();
 }
+
+// Terug/vooruit in de browser of op Android: de pagina uit de url tekenen.
+window.addEventListener("popstate", () => {
+  if (!state.user) return;
+  const r = parseRoute(location.hash);
+  for (const m of document.querySelectorAll(".modal-overlay")) m.remove();
+  if (state.screen === "companion" || state.screen === "setup") saveData();
+  for (const k of ROUTE_KEYS) state[k] = null;
+  if (r && routeValid(r)) { Object.assign(state, r.opts, { screen: r.screen }); render(); }
+  else navigate("home", {}, { replace: true });
+});
 
 export function saveData() {
   store.saveUserData(state.user.name, state.data);
@@ -159,7 +222,11 @@ async function login(name, isAdmin) {
   }
   migrateUserData(state.data);
   store.setSession(name, isAdmin);
-  navigate("home");
+  // Na verversen of via een link: terug naar die pagina; anders het startscherm.
+  const r = initialRoute;
+  initialRoute = null; // alleen bij het openen van de app; na uit- en inloggen gewoon naar home
+  if (r && routeValid(r)) navigate(r.screen, r.opts, { replace: true });
+  else navigate("home", {}, { replace: true });
   // Database-updates en nieuwe factions op de achtergrond; de balk verschijnt zodra ze binnen zijn.
   loadDbUpdates().then((s) => { if (s && state.screen === "home") render(); });
 }

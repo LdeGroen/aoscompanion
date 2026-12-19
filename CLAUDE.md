@@ -731,6 +731,16 @@ teamSize, notes, myTeam: {name, players}, …}]`.
     - Teamtoernooi: de game van die ronde.
     - Scrimdag: de laatste afgeronde game tegen de gekozen tegenstander.
 
+## Adres per pagina (hash-router in app.js; Luc 19-12-2026)
+Elke pagina staat in de url-hash, bijv. `#/setup?armyId=…&setupReturn=home`, zodat verversen op
+dezelfde pagina blijft en de terugknop (browser én Android-WebView, die `canGoBack`/`goBack` doet)
+naar de vorige pagina gaat. `navigate()` doet een `pushState` (`{replace: true}` → `replaceState`);
+`SCREEN_KEYS` bepaalt welke state-velden per scherm in de url komen (de rest blijft alleen in
+`state`). Bij het opstarten leest `login()` de hash (`initialRoute`, eenmalig) en controleert met
+`routeValid` of het leger nog bestaat; anders home. `popstate` sluit open modals, bewaart
+(companion/set-up) en tekent het scherm uit de url. Interne keuzes van een scherm (gekozen faction
+in de database, open tab) staan níet in de url.
+
 ## Startscherm: favorieten en groepen (`renderHome` in app.js)
 Twee velden op het leger zelf (synct dus mee): `army.favorite` (true of afwezig) en
 `army.group` (naam of afwezig). Een groep bestaat zolang er een leger in zit; er is geen
