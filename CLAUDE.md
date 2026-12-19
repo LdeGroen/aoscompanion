@@ -738,8 +738,10 @@ naar de vorige pagina gaat. `navigate()` doet een `pushState` (`{replace: true}`
 `SCREEN_KEYS` bepaalt welke state-velden per scherm in de url komen (de rest blijft alleen in
 `state`). Bij het opstarten leest `login()` de hash (`initialRoute`, eenmalig) en controleert met
 `routeValid` of het leger nog bestaat; anders home. `popstate` sluit open modals, bewaart
-(companion/set-up) en tekent het scherm uit de url. Interne keuzes van een scherm (gekozen faction
-in de database, open tab) staan níet in de url.
+(companion/set-up) en tekent het scherm uit de url. De database zet zijn gekozen faction/AoR
+(`dbFaction`, `dbAoR`, ook de RoR- en GHB-weergave) zelf in de url via `ctx.replaceUrl()`
+(replaceState, dus geen extra stap in de terugknop). Andere interne keuzes (open tab, zoekterm)
+staan níet in de url.
 
 ## Startscherm: favorieten en groepen (`renderHome` in app.js)
 Twee velden op het leger zelf (synct dus mee): `army.favorite` (true of afwezig) en

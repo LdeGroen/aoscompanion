@@ -14,7 +14,7 @@ import { loadGamedata, saveGamedata, scoringOptionsFor } from "./battleplans.js"
 // je items direct in je leger importeren. Bewerken en verwijderen kan alleen
 // wie het item deelde, of de superadmin.
 export function renderDatabase(ctx) {
-  const { state, app, navigate, saveData, el, esc } = ctx;
+  const { state, app, navigate, saveData, el, esc, replaceUrl = () => {} } = ctx;
   const army = findArmy(state.data, state.armyId);
   const backTarget = state.dbReturn || (army ? "setup" : "home");
   const user = state.user;
@@ -256,7 +256,7 @@ export function renderDatabase(ctx) {
     const selectFaction = (f, aorName) => {
       const sameFaction = f === faction;
       faction = f; aor = aorName || null;
-      state.dbFaction = faction; state.dbAoR = aor;
+      state.dbFaction = faction; state.dbAoR = aor; replaceUrl();
       pickerOpen = false;
       if (sameFaction && db) { draw(true); } else { load(); }
     };
@@ -287,10 +287,10 @@ export function renderDatabase(ctx) {
         }
       }
       const rorRow = el(`<div class="faction-row"><button class="faction-name ${faction === ROR_VIEW ? "primary" : ""}" data-ror>${icon("star")} ${esc(ROR_VIEW)}</button></div>`);
-      rorRow.querySelector("[data-ror]").addEventListener("click", () => { faction = ROR_VIEW; aor = null; state.dbFaction = faction; state.dbAoR = null; pickerOpen = false; load(); });
+      rorRow.querySelector("[data-ror]").addEventListener("click", () => { faction = ROR_VIEW; aor = null; state.dbFaction = faction; state.dbAoR = null; replaceUrl(); pickerOpen = false; load(); });
       facList.appendChild(rorRow);
       const ghbRow = el(`<div class="faction-row"><button class="faction-name ${faction === GHB_VIEW ? "primary" : ""}" data-ghb>${icon("book")} ${esc(GHB_VIEW)}</button></div>`);
-      ghbRow.querySelector("[data-ghb]").addEventListener("click", () => { faction = GHB_VIEW; aor = null; state.dbFaction = faction; state.dbAoR = null; pickerOpen = false; load(); });
+      ghbRow.querySelector("[data-ghb]").addEventListener("click", () => { faction = GHB_VIEW; aor = null; state.dbFaction = faction; state.dbAoR = null; replaceUrl(); pickerOpen = false; load(); });
       facList.appendChild(ghbRow);
     }
     app.appendChild(facCard);
@@ -444,7 +444,7 @@ export function renderDatabase(ctx) {
       <p class="subtitle">Army of Renown — andere faction rules, enhancements, lores en een beperkte unit-keuze. Kies hem in de set-up om er een leger mee te bouwen.</p>
       <button class="small" data-std>${icon("back")} Terug naar standaard ${esc(a.faction)}</button>
     </div>`);
-    head.querySelector("[data-std]").addEventListener("click", () => { aor = null; state.dbAoR = null; draw(true); });
+    head.querySelector("[data-std]").addEventListener("click", () => { aor = null; state.dbAoR = null; replaceUrl(); draw(true); });
     app.appendChild(head);
 
     // Faction rules (battle traits)

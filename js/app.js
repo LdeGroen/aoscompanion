@@ -37,11 +37,11 @@ const state = {
 // wat een scherm intern onthoudt (gekozen tab, open kaartje) niet.
 const SCREENS = ["home", "admin", "armyview", "opponents", "inspiration", "setup", "companion", "database",
   "archive", "stats", "dbupdates", "tournament", "teamgames"];
-const ROUTE_KEYS = ["armyId", "setupReturn", "viewReturn", "dbReturn", "dbUpdatesReturn", "tournamentOpenId", "teamOpenId", "tournamentRef"];
+const ROUTE_KEYS = ["armyId", "setupReturn", "viewReturn", "dbReturn", "dbUpdatesReturn", "tournamentOpenId", "teamOpenId", "tournamentRef", "dbFaction", "dbAoR"];
 // Welke van die keuzes bij welk scherm in de url horen (de rest blijft wel in `state`).
 const SCREEN_KEYS = {
   setup: ["armyId", "setupReturn"], armyview: ["armyId", "viewReturn"],
-  companion: ["armyId", "tournamentRef", "teamOpenId"], database: ["armyId", "dbReturn"],
+  companion: ["armyId", "tournamentRef", "teamOpenId"], database: ["armyId", "dbReturn", "dbFaction", "dbAoR"],
   dbupdates: ["dbUpdatesReturn"], tournament: ["tournamentOpenId"], teamgames: ["teamOpenId"],
 };
 function routeHash() {
@@ -341,7 +341,8 @@ function render() {
     case "inspiration": return renderInspiration({ state, app, navigate, saveData, el, esc });
     case "setup": return renderSetup({ state, app, navigate, saveData, el, esc });
     case "companion": return renderCompanion({ state, app, navigate, saveData, el, esc });
-    case "database": return renderDatabase({ state, app, navigate, saveData, el, esc });
+    // De database kiest zelf een faction/AoR zonder navigate(); die zet hij met replaceUrl in de url.
+    case "database": return renderDatabase({ state, app, navigate, saveData, el, esc, replaceUrl: () => syncUrl(true) });
     case "archive": return renderArchive({ state, app, navigate, saveData, el, esc });
     case "stats": return renderStats({ state, app, navigate, saveData, el, esc });
     case "dbupdates": return renderDbUpdates({ state, app, navigate, saveData, el, esc });
