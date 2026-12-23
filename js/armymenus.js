@@ -8,6 +8,7 @@ import { openDamageCalculator } from "./damage.js";
 import * as sharedb from "./sharedb.js";
 import { abilityBodyHtml } from "./abilityview.js";
 import { openArmyNotes } from "./armynotes.js";
+import { openRulesSearch } from "./rulesbrowser.js";
 
 // De naslag-menu's uit de topbar (battle tactics, spells, rules, enhancements, units,
 // regiments, tegenstander, battleplan, schade) — gedeeld door de speelmodus en de set-up,
@@ -490,6 +491,7 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
       <button class="small" data-menu="tactics">${icon("flag")} Battle tactics</button>
       <button class="small" data-menu="spells">${icon("zap")} Spells</button>
       <button class="small" data-menu="rules">${icon("book")} Rules</button>
+      <button class="small" data-menu="rulesearch" title="Zoek in de core rules, het General's Handbook en de FAQ">${icon("search")} Regels zoeken</button>
       <button class="small" data-menu="enh">${icon("star")} Enhancements</button>
       ${keywordMenus().map((k) => `<button class="small" data-menu="kw:${k.id}">${icon(k.icon)} ${esc(k.label)}</button>`).join("")}
       <button class="small" data-menu="units">${icon("users")} Units</button>
@@ -499,6 +501,7 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
     opponent: showOpponentMenu, damage: openDamage, battleplan: showBattleplanMenu,
     tactics: showTacticsMenu, spells: showSpellsMenu, rules: showRulesMenu,
     enh: showEnhancementsMenu, units: showUnitsMenu, regiments: showRegimentsMenu,
+    rulesearch: () => openRulesSearch({ el, esc }),
   };
   function wireButtons(root) {
     for (const b of root.querySelectorAll("[data-menu]")) {

@@ -970,3 +970,52 @@ details.card > summary h3 { margin: 0; }
 .db-detail .kop { margin-top: 8px; color: var(--gold); font-weight: bold; }
 .db-fac { margin-top: 6px; font-size: 0.85rem; overflow-wrap: anywhere; }
 .db-fac > div { color: var(--text-dim); padding-left: 10px; }
+
+/* ---------- Regels (js/rulesbrowser.js; Luc 23-12-2026) ---------- */
+.rb-mode { display: flex; gap: 0; margin: 4px 0 12px; border: 1px solid var(--border-strong); border-radius: 999px; overflow: hidden; width: fit-content; max-width: 100%; }
+.rb-mode button { border: none; border-radius: 0; background: var(--bg-card); padding: 8px 18px; }
+.rb-mode button.active { background: var(--gold-dark); color: #fff; }
+.rb-searchbox { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border-strong); border-radius: 12px; padding: 0 12px; background: var(--bg-input); color: var(--text-dim); }
+.rb-searchbox input { border: none; background: transparent; padding: 12px 0; font-size: 1.05rem; flex: 1; min-width: 0; box-shadow: none; outline: none; margin: 0; }
+.rb-searchbox:focus-within { border-color: var(--gold-dark); box-shadow: 0 0 0 3px var(--focus-ring); }
+.rb-searchcard { position: sticky; top: 0; z-index: 5; }
+.rb-docs { margin-top: 10px; }
+.rb-doctitle { margin: 8px 2px 6px; }
+.rb-doctitle h2 { margin: 0; }
+.rb-toc { padding: 6px 8px; }
+.rb-part { margin: 14px 6px 4px; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--gold); }
+button.rb-tocrow { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; background: none; border: none; border-bottom: 1px dashed var(--border); border-radius: 0; padding: 10px 6px; }
+button.rb-tocrow:last-child { border-bottom: none; }
+button.rb-tocrow:hover { background: var(--bg-input); }
+.rb-tocname { font-weight: 600; color: var(--text); }
+.rb-secnav { display: flex; gap: 6px; align-items: center; margin: 4px 0 8px; }
+.rb-section h2 { margin: 2px 0 8px; }
+.rb-crumbs { font-size: 0.75rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.03em; }
+.rb-container { margin: 6px 0 14px; }
+.rb-ctitle { margin: 16px 0 6px; color: var(--gold); font-size: 1.02rem; }
+.rb-h { margin: 12px 0 4px; }
+.rb-text p, .rb-box p, .rb-faq p { margin: 0 0 8px; line-height: 1.5; }
+.rb-box { border: 1px solid var(--border-strong); border-left: 4px solid var(--gold-bright); background: var(--bg-reminder); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+.rb-box-title { font-weight: 700; margin-bottom: 4px; }
+.rb-ability { margin: 8px 0; }
+.rb-results { margin-top: 4px; }
+.rb-count { margin: 4px 2px 8px; }
+.rb-result { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin: 0 0 8px; cursor: pointer; box-shadow: var(--shadow); }
+.rb-result:hover { border-color: var(--gold-dark); }
+.rb-result.open { border-color: var(--gold-dark); cursor: default; }
+.rb-rtitle { font-weight: 700; margin: 2px 0; }
+.rb-snippet { font-size: 0.9rem; color: var(--text-dim); line-height: 1.45; }
+.rb-full { margin-top: 8px; }
+.rb-open { margin-top: 6px; }
+.rules-browser mark, .rules-search mark { background: #ffe58a; color: inherit; border-radius: 3px; padding: 0 1px; }
+.rb-faq { border-bottom: 1px dashed var(--border); padding: 8px 0; }
+.rb-faq:last-child { border-bottom: none; }
+.rb-q, .rb-a { display: flex; gap: 8px; align-items: flex-start; }
+.rb-q { font-weight: 600; }
+.rb-qa { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; border-radius: 6px; background: var(--gold-soft); color: var(--gold-dark); font-size: 0.75rem; font-weight: 700; flex: none; }
+.rb-a .rb-qa { background: var(--bg-input); color: var(--text-dim); }
+.rules-search h2 { margin-top: 0; }
+.rules-search .rb-searchbox { margin: 8px 0 10px; }
+.rb-recent { align-items: center; margin-top: 6px; }
+.rules-search-modal .modal { width: min(720px, 100%); }
+.kw-inline { font-variant: small-caps; font-weight: 600; letter-spacing: 0.02em; }

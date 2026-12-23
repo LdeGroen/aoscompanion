@@ -8,6 +8,7 @@ import { abilityBodyHtml } from "./abilityview.js";
 import { openModal, buildModelPopupContent } from "./modelview.js";
 import { buildBattleplanAbilityEditor, buildTacticEditor } from "./editors.js";
 import { loadGamedata, saveGamedata, scoringOptionsFor } from "./battleplans.js";
+import { mountRulesBrowser } from "./rulesbrowser.js";
 
 // De gedeelde database: per faction alle gedeelde kaartjes, enhancements en
 // rules, toegankelijk voor alle accounts. Open je hem vanuit set-up, dan kun
@@ -186,6 +187,7 @@ export function renderDatabase(ctx) {
   // scrollTop: alleen bij laden/faction-wissel/model-editor naar boven;
   // bij aanvinken of inline bewerken blijft de scrollpositie staan.
   function draw(scrollTop = false) {
+    if (state.dbMode === "rules") return; // een late load() mag de rules-weergave niet overschrijven
     const y = window.scrollY;
     drawInner();
     window.scrollTo(0, scrollTop ? 0 : y);
@@ -219,6 +221,13 @@ export function renderDatabase(ctx) {
 
     if (editing?.kind === "model") return drawModelEdit();
 
+    app.appendChild(topbar());
+    app.appendChild(modeSwitch());
+    drawArmies();
+  }
+
+  // Kop van de database (ook in de rules-weergave).
+  function topbar() {
     const header = el(`<div class="topbar">
       <span class="title">${icon("book", 18)} Database</span>
       <div style="display:flex;gap:6px">
@@ -233,7 +242,40 @@ export function renderDatabase(ctx) {
       navigate(backTarget, army ? { armyId: army.id } : {});
     });
     header.querySelector("#btn-refresh").addEventListener("click", (e) => forceRefresh(e.currentTarget));
-    app.appendChild(header);
+    return header;
+  }
+
+  // Schakelaar Armies | Rules (Luc 23-12-2026). Rules = de regeldocumenten uit Sigdex (rulesbrowser.js).
+  function modeSwitch() {
+    const mode = state.dbMode === "rules" ? "rules" : "armies";
+    const sw = el(`<div class="seg rb-mode">
+      <button class="${mode === "armies" ? "active" : ""}" data-m="armies">${icon("users")} Armies</button>
+      <button class="${mode === "rules" ? "active" : ""}" data-m="rules">${icon("book")} Rules</button>
+    </div>`);
+    for (const b of sw.querySelectorAll("[data-m]")) b.addEventListener("click", () => {
+      if (b.dataset.m === mode) return;
+      state.dbMode = b.dataset.m === "rules" ? "rules" : null;
+      replaceUrl();
+      if (state.dbMode === "rules") drawRulesBrowser();
+      else if (db) draw(true); else load();
+    });
+    return sw;
+  }
+
+  function drawRulesBrowser() {
+    app.innerHTML = "";
+    app.appendChild(topbar());
+    app.appendChild(modeSwitch());
+    const box = el(`<div></div>`);
+    app.appendChild(box);
+    const [d, sec] = String(state.dbRules || "").split(":");
+    mountRulesBrowser(box, {
+      el, esc, nav: { doc: d || undefined, sec: sec !== undefined && sec !== "" ? Number(sec) : null },
+      onNav: ({ doc, sec: s }) => { state.dbRules = doc === "core" && s === null ? null : `${doc}${s === null ? "" : ":" + s}`; replaceUrl(); },
+    });
+  }
+
+  function drawArmies() {
 
     // Faction-keuze als uitklapbare lijst: klik op een faction = standaard versie;
     // klik op de chevron = de Armies of Renown van die faction tonen.
@@ -1188,5 +1230,5 @@ export function renderDatabase(ctx) {
     return btn;
   }
 
-  load();
+  if (state.dbMode === "rules") drawRulesBrowser(); else load();
 }

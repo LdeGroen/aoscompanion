@@ -120,7 +120,12 @@ const LIST_RE = /^\s*(?:([0-9]{1,2})\s*[.):]?|[•\-*‣])\s+(.+)$/;
 
 // Tekst met alinea's en opsommingen. Werkt op de ruwe (nog niet ge-escapete) tekst
 // en escapet zelf, zodat de opmaak nooit uit de data kan komen.
-function richText(text, esc) {
+// **vet** (zo markeert Sigdex begrippen in de core rules). Werkt op al ge-escapete tekst.
+// ^^Fight^^ = keyword (Sigdex), in kleinkapitaal zoals op de kaartjes.
+const strong = (escaped) => escaped
+  .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\*\*/g, "")
+  .replace(/\^\^(.+?)\^\^/g, '<span class="kw-inline">$1</span>').replace(/\^\^/g, "");
+export function richText(text, esc) {
   // Sigdex zet opsommingen vaak midden in de lopende tekst ("…otherwise. • Pick an
   // enemy unit… • If the target…"). Elk • begint een eigen regel, zodat het
   // hieronder als ingesprongen lijst wordt opgemaakt in plaats van als één alinea.
@@ -139,14 +144,14 @@ function richText(text, esc) {
       const split = /^([^:]{1,44}):\s*(.+)$/.exec(rest);
       const marker = m[1] ? `<span class="ab-li-n">${esc(m[1])}</span>` : `<span class="ab-li-n">•</span>`;
       const body = split
-        ? `<strong>${esc(split[1])}</strong> ${markNumbers(esc(split[2]))}`
-        : markNumbers(esc(rest));
+        ? `<strong>${esc(split[1].replace(/\*\*/g, ""))}</strong> ${strong(markNumbers(esc(split[2].replace(/^\*\*\s*/, ""))))}`
+        : strong(markNumbers(esc(rest)));
       list = list || [];
       list.push(`<li>${marker}<span>${body}</span></li>`);
       continue;
     }
     flush();
-    out.push(`<p>${markNumbers(esc(line))}</p>`);
+    out.push(`<p>${strong(markNumbers(esc(line)))}</p>`);
   }
   flush();
   return out.join("");
@@ -156,8 +161,8 @@ function richText(text, esc) {
 // label), zodat elke plek die deze HTML als string invoegt het gratis meekrijgt.
 let clampId = 0;
 const LONG = 280; // tekens waarboven we inklappen
-function maybeClamp(html, plain, esc) {
-  if (String(plain || "").length <= LONG) return `<div class="ab-text">${html}</div>`;
+function maybeClamp(html, plain, esc, clamp = true) {
+  if (!clamp || String(plain || "").length <= LONG) return `<div class="ab-text">${html}</div>`;
   const id = `abmore${++clampId}`;
   return `<div class="ab-long">
     <input type="checkbox" class="ab-more" id="${id}" />
@@ -179,7 +184,7 @@ export function cpAbilitiesHtml(m, esc) {
 
 // De hele body van een ability: timing, blokken, keywords. De kop (naam, knoppen)
 // blijft van de aanroeper, want die verschilt per scherm.
-export function abilityBodyHtml(ab, esc, { keywords = true, phases = true } = {}) {
+export function abilityBodyHtml(ab, esc, { keywords = true, phases = true, clamp = true } = {}) {
   const { timing, intro, blocks } = parseAbility(ab?.description);
   const parts = [];
   // Kost de ability command points, dan staat dat vooraan tussen de timing — dat wil je
@@ -189,12 +194,12 @@ export function abilityBodyHtml(ab, esc, { keywords = true, phases = true } = {}
   let timingRow = timing.length ? timingHtml(timing, esc) : (phases ? phaseChipsHtml(ab?.phases, esc) : "");
   if (cpChip) timingRow = timingRow ? timingRow.replace('<div class="ab-timing">', `<div class="ab-timing">${cpChip}`) : `<div class="ab-timing">${cpChip}</div>`;
   parts.push(timingRow);
-  if (intro) parts.push(maybeClamp(richText(intro, esc), intro, esc));
+  if (intro) parts.push(maybeClamp(richText(intro, esc), intro, esc, clamp));
   for (const b of blocks) {
     const kind = b.label.toLowerCase().replace(/\s+/g, "-");
     parts.push(`<div class="ab-block ${kind}">
       <span class="ab-label">${esc(b.label)}</span>
-      ${maybeClamp(richText(b.text, esc), b.text, esc)}
+      ${maybeClamp(richText(b.text, esc), b.text, esc, clamp)}
     </div>`);
   }
   if (keywords) {

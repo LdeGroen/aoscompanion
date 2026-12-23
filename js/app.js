@@ -37,11 +37,11 @@ const state = {
 // wat een scherm intern onthoudt (gekozen tab, open kaartje) niet.
 const SCREENS = ["home", "admin", "armyview", "opponents", "inspiration", "setup", "companion", "database",
   "archive", "stats", "dbupdates", "tournament", "teamgames"];
-const ROUTE_KEYS = ["armyId", "setupReturn", "viewReturn", "dbReturn", "dbUpdatesReturn", "tournamentOpenId", "teamOpenId", "tournamentRef", "dbFaction", "dbAoR"];
+const ROUTE_KEYS = ["armyId", "setupReturn", "viewReturn", "dbReturn", "dbUpdatesReturn", "tournamentOpenId", "teamOpenId", "tournamentRef", "dbFaction", "dbAoR", "dbMode", "dbRules"];
 // Welke van die keuzes bij welk scherm in de url horen (de rest blijft wel in `state`).
 const SCREEN_KEYS = {
   setup: ["armyId", "setupReturn"], armyview: ["armyId", "viewReturn"],
-  companion: ["armyId", "tournamentRef", "teamOpenId"], database: ["armyId", "dbReturn", "dbFaction", "dbAoR"],
+  companion: ["armyId", "tournamentRef", "teamOpenId"], database: ["armyId", "dbReturn", "dbFaction", "dbAoR", "dbMode", "dbRules"],
   dbupdates: ["dbUpdatesReturn"], tournament: ["tournamentOpenId"], teamgames: ["teamOpenId"],
 };
 function routeHash() {

@@ -743,6 +743,32 @@ naar de vorige pagina gaat. `navigate()` doet een `pushState` (`{replace: true}`
 (replaceState, dus geen extra stap in de terugknop). Andere interne keuzes (open tab, zoekterm)
 staan níet in de url.
 
+## Regels: browser in de database + zoeken in speelmodus (`js/rulesbrowser.js`; Luc 23-12-2026)
+- **Bron**: Sigdex' rules browser leest openbare JSON-bestanden: `https://sigdex-storage.nyc3.digitaloceanspaces.com/aos-data/`
+  (`manifest.json` met hashes; `core_rules.json`, `ghbNN_advanced_rules.json`, `ghbNN_battle_pack.json`,
+  `ghbNN_battleplans.json`) en de FAQ in `…/aos-pdf-data/data/faq.json`. `ko-import/rulesdocs.mjs` zet ze in
+  de gedeelde blob **`rulesdocs`** (`{fetchedAt, ghb, hashes, faqHash, docs:[{id,title,sections}], faq}`;
+  ~220 kB), alleen als een hash veranderd is. Pakt automatisch het nieuwste complete GHB-seizoen.
+  Cron op de Pi: dagelijks 4:45 (na dbsync). REPORT=1 / FORCE=1.
+- **Vorm**: document → `sections[]` (`name`, `containers[]`) → container (`name`, `components[]`) →
+  component met `contentType`: text | boxed | header | accordion | ability (`ability: {name, timing,
+  usedBy, declare, effect, keywords, cpCost, castingValue}`) | battleTactic | twist | scoring.
+  Tekstopmaak: `**vet**` en `^^KEYWORD^^` (rendert `richText` in abilityview.js nu ook). De Advanced
+  Rules bestaan uit delen (Commands, Terrain, Magic, Army Composition, Command Models) die elk bij 1.0
+  beginnen; de deelnamen staan als containers in het eerste hoofdstuk.
+- **Database**: schakelaar **Armies | Rules** onder de kop (`state.dbMode`, in de url). Rules = zoekveld
+  + documentkeuze (Core Rules, Advanced Rules, Battle Pack, Battleplans, FAQ) + inhoudsopgave →
+  hoofdstuk (vorige/volgende). Plek in de url als `dbRules=<doc>:<hoofdstuk>`.
+- **Speelmodus** (en set-up/kijkversie): knop **Regels zoeken** in de topbar (`armymenus.js`) → pop-up
+  met zoekveld (autofocus) en recente zoektermen (`aoscomp_rules_recent`, alleen dit apparaat).
+- **Zoeken** (`search()`): losse woorden, elk woord moet voorkomen (anders "dichtst in de buurt" met één
+  woord minder); hoofdletters/accenten/koppeltekens maakt niet uit ("pile in" = "pile-in"); meervoud-s
+  eraf; stopwoorden (in, of, the…) tellen niet mee; woorden tot 3 letters alleen aan een woordbegin.
+  Treffers: containers, abilities, begrippen uit opsommingen ("• **Cover:** …") en FAQ-vragen. Titel
+  weegt zwaarder dan tekst, een heel woord in de titel extra, FAQ ×0,7 zodat de regel zelf bovenaan
+  staat. Klik op een treffer = hele tekst uitklappen met gemarkeerde zoekwoorden.
+- Offline: de blob staat ook in localStorage (`aoscomp_shared_rulesdocs`).
+
 ## Startscherm: favorieten en groepen (`renderHome` in app.js)
 Twee velden op het leger zelf (synct dus mee): `army.favorite` (true of afwezig) en
 `army.group` (naam of afwezig). Een groep bestaat zolang er een leger in zit; er is geen
