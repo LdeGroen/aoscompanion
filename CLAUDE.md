@@ -863,8 +863,9 @@ met dit leger, dan staan die er wel. (Een toernooigame staat op het toernooi en 
   (`drawByPhase`, gedeeld met de keyword-knoppen), met filter Alles / Mijn beurt / Beurt tegenstander.
   Bronnen via `collectAll(match, models, {game: true})`: battle traits/AoR, formation, seasonal rules
   (uit de game, anders het GHB), battleplan- en battle tactic-abilities, warscrolls (actieve units),
-  enhancements en lores (spell lore alleen met wizard, prayer lore alleen met priest). Abilities met
-  het keyword van een eigen keyword-knop (Temptation) blijven eruit. Passives (`[Passive]`) staan
+  enhancements (géén lores). Spells/prayers (lores en `isSpell`/keyword Spell/Prayer van models) staan
+  onder de Spells-knop en blijven eruit, net als abilities met het keyword van een eigen keyword-knop
+  (Temptation). Passives (`[Passive]`) staan
   apart onderaan. Zonder phases-veld leidt `phasesOf` de phase af uit de timing tussen blokhaken; een
   spell/prayer zonder timing valt onder de eigen hero phase.
 

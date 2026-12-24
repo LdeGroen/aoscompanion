@@ -224,7 +224,7 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
   // battle traits/AoR, formation, warscrolls (één keer per warscroll), enhancements, lores en
   // (met `game: true`) seasonal rules, battleplan- en battle tactic-abilities.
   // Geeft [{title, items: [{ab, owners: [model], from?}]}].
-  function collectAll(match, models, { game: withGame = false } = {}) {
+  function collectAll(match, models, { game: withGame = false, lores: withLores = true } = {}) {
     const groups = [];
     const add = (title, list) => { if (list.length) groups.push({ title, items: list }); };
     add(army.aor ? `Army of Renown — ${army.aor}` : "Battle traits", (army.factionRules || []).filter(match).map((ab) => ({ ab, owners: [] })));
@@ -253,7 +253,7 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
     add("Enhancements", enh);
     const lores = [];
     const hasWizard = army.models.some((m) => wizLevel(m) > 0), hasPriest = army.models.some((m) => prsLevel(m) > 0);
-    for (const k of ["spellLore", "prayerLore", "manifestationLore"]) {
+    for (const k of withLores ? ["spellLore", "prayerLore", "manifestationLore"] : []) {
       if ((k === "spellLore" && !hasWizard) || (k === "prayerLore" && !hasPriest)) continue;
       for (const e of army[k]?.entries || []) if (match(e)) lores.push({ ab: (e.keywords || []).length ? e : { ...e, keywords: [k === "prayerLore" ? "Prayer" : "Spell"] }, owners: [], from: army[k].name });
     }
@@ -352,15 +352,17 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
   async function showPhasesMenu() {
     await ensureSeasonal();
     const own = new Set(keywordMenus().map((k) => k.keyword.toLowerCase()));
-    const notOwnButton = (ab) => !(ab?.keywords || []).some((kw) => own.has(String(kw).toLowerCase()));
-    const groups = collectAll(notOwnButton, activeModels(), { game: true });
+    // Spells en prayers (lores én spells van models) staan onder de Spells-knop.
+    const isSpellLike = (ab) => ab?.isSpell || (ab?.keywords || []).some((k) => /^(spell|prayer)$/i.test(k));
+    const notOwnButton = (ab) => !isSpellLike(ab) && !(ab?.keywords || []).some((kw) => own.has(String(kw).toLowerCase()));
+    const groups = collectAll(notOwnButton, activeModels(), { game: true, lores: false });
     const all = groups.flatMap((g) => g.items.map((it) => ({ ...it, source: g.title })));
     const active = all.filter((it) => !isPassive(it.ab));
     const passives = all.filter((it) => isPassive(it.ab));
-    const skipped = KEYWORD_MENUS.filter((k) => own.has(k.keyword.toLowerCase())).map((k) => k.label);
+    const skipped = ["Spells", ...KEYWORD_MENUS.filter((k) => own.has(k.keyword.toLowerCase())).map((k) => k.label)];
     let side = "all";
     const wrap = el(`<div><h2>${icon("list")} Abilities per phase</h2>
-      <p class="subtitle">Alles van je leger${game ? " (units die nog meedoen)" : ""} in de volgorde van het spel.${skipped.length ? ` ${esc(skipped.join(", "))} staan onder hun eigen knop.` : ""}</p>
+      <p class="subtitle">Alles van je leger${game ? " (units die nog meedoen)" : ""} in de volgorde van het spel.${` ${esc(skipped.join(" en "))} staan onder hun eigen knop.`}</p>
       <div class="chips phase-side">
         <button class="chip active" data-side="all">Alles</button>
         <button class="chip" data-side="own">Mijn beurt</button>
