@@ -294,6 +294,12 @@ laadt dezelfde URL.
   weggehaald, 38 in 19 facties, uit de database én `AOS_FACTIONS`. Controle:
   `ko-import/audit-sog-formations.mjs` (BSData-conditie `f079-501a-2738-6845` per formation);
   weghalen: `remove-sog-formations.mjs`. Geen enkel leger of archief-record gebruikte ze.
+  **24-12-2026 nog 57 SoG-enhancements** gevonden die de xlsx-methode had gemist (o.a. de Slaanesh-
+  traits Master of Temptation/Celebrity Warlord/The Need For Perfection, KO Spell in a Bottle): op
+  Lucs verzoek ("alle Ghyran-sets weg") verwijderd met `ko-import/remove-ghyran-sigdex.mjs`, dat de
+  Sigdex-groepsnamen "(Scourge of Ghyran)" gebruikt (enhancements, formations, lores; een naam die
+  bij dezelfde faction ook in een basis-/Aqshy-groep staat blijft). Geen leger gebruikte ze.
+  `add-from-sigdex.mjs` slaat die groepen al over, dus de sync zet ze niet terug.
 - **Scourge of Aqshy (SoA)**: de opvolger van SoG (zelfde mechaniek). In **3 batches** zijn nu
   **alle 23 faction-PDF's** ingevoerd met `ko-import/seed-soa.mjs` (+ `data-soa/<faction>.json` per
   faction): batch 1 = 7 Order-facties (Cities, Fyreslayers, Idoneth, Kharadron Overlords, Seraphon,
