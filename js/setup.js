@@ -1,6 +1,6 @@
 import { AOS_FACTIONS, enhancementCategoryLabel, groupByType, loreKind, phaseLabel } from "./factions.js";
 import { buildModelEditor, buildRuleEditor, buildLoreEditor, buildEnhancementEditor } from "./editors.js";
-import { effectiveModel, migrateModelEnhancements, enhancementFits, modLabel } from "./enhancements.js";
+import { effectiveModel, migrateModelEnhancements, enhancementFits, rorMayUse, modLabel } from "./enhancements.js";
 import { hasWeaponOptions, groupKey, effectiveMax, groupBudget, groupUsed, loadoutSummary } from "./weaponoptions.js";
 import { openModal, buildModelPopupContent } from "./modelview.js";
 import { loadGamedata } from "./battleplans.js";
@@ -299,6 +299,11 @@ export function renderSetup(ctx) {
     const uniq = {};
     for (const m of army.models) if (m.unique) uniq[m.name] = (uniq[m.name] || 0) + 1;
     for (const [n, c] of Object.entries(uniq)) if (c > 1) w.push(`Unique unit meer dan 1× in het leger: ${n}.`);
+    // Army Composition 3.5: geen faction-enhancements op RoR-units (zonder faction-keyword).
+    for (const m of army.models) {
+      const bad = (m.enhancements || []).filter((e) => !rorMayUse(e, m, army));
+      if (bad.length) w.push(`${m.name} zit in een Regiment of Renown en mag geen faction-enhancements: ${bad.map((e) => e.name).join(", ")}.`);
+    }
     // Regiment-opbouw: leider verplicht een hero; units moeten bij de regiment-opties passen
     for (const reg of army.regiments) {
       if (reg.ror) continue; // RoR is een vaste warband
@@ -493,8 +498,13 @@ export function renderSetup(ctx) {
     card.querySelector("[data-info]").addEventListener("click", () => showRoRRules(reg));
     const uwrap = card.querySelector("[data-units]");
     for (const u of inReg) {
-      const row = el(`<div class="card inner clickable" style="margin:6px 0"><div class="card-header"><div><strong>${esc(u.name)}</strong><div class="subtitle">vast onderdeel van de RoR</div></div></div></div>`);
-      row.addEventListener("click", () => openModal(buildModelPopupContent(u, { el, esc, army }), el));
+      const n = (u.enhancements || []).length;
+      const row = el(`<div class="card inner clickable" style="margin:6px 0"><div class="card-header"><div><strong>${esc(u.name)}</strong><div class="subtitle">vast onderdeel van de RoR${n ? ` · ${(u.enhancements || []).map((e) => esc(e.name)).join(", ")}` : ""}</div></div>
+        <button class="small" data-enh>${icon("plus")} Enhancements${n ? ` (${n})` : ""}</button></div></div>`);
+      row.addEventListener("click", (e) => { if (e.target.closest("button")) return; openModal(buildModelPopupContent(u, { el, esc, army }), el); });
+      // Alleen universal enhancements, of faction-enhancements als de unit het faction-keyword heeft
+      // (Army Composition 3.5); de picker filtert dat via enhancementFits/rorMayUse.
+      row.querySelector("[data-enh]").addEventListener("click", () => showEnhancementPicker(u));
       uwrap.appendChild(row);
     }
     card.querySelector("[data-del]").addEventListener("click", () => {
@@ -742,7 +752,7 @@ export function renderSetup(ctx) {
     m.enhancements = m.enhancements || [];
     const same = (a, b) => a.name.toLowerCase() === b.name.toLowerCase() && a.category === b.category;
     const wrap = el(`<div><h2>Enhancements — ${esc(m.name)}</h2>
-      <p class="subtitle">Artifacts of Power en Heroic Traits zijn voor Heroes; Other Enhancements voor het ingestelde model-type.</p>
+      <p class="subtitle">Artifacts of Power en Heroic Traits zijn voor Heroes; Other Enhancements voor het ingestelde model-type.${m.inRoR && !rorMayUse({}, m, army) ? ` Dit is een unit uit een Regiment of Renown zonder het keyword ${esc(army.faction)}: alleen universal enhancements (Army Composition 3.5).` : ""}</p>
       <div data-body></div>
     </div>`);
     const body = wrap.querySelector("[data-body]");
@@ -751,7 +761,7 @@ export function renderSetup(ctx) {
       const pool = factionEnhancements || [];
       // Volgorde: Artefacts of Power, dan Heroic Traits, dan de rest (per type gegroepeerd).
       const catOrder = { artifact: 0, heroicTrait: 1, monstrousTrait: 2, other: 3 };
-      const fits = pool.filter((e) => enhancementFits(e, m))
+      const fits = pool.filter((e) => enhancementFits(e, m, army))
         .sort((a, b) => (catOrder[a.category] ?? 9) - (catOrder[b.category] ?? 9) || String(a.name).localeCompare(String(b.name)));
       const stale = m.enhancements.filter((sel) => !fits.some((e) => same(e, sel)));
       if (factionEnhancements === null) { body.appendChild(el(`<p class="empty">Enhancements laden…</p>`)); return; }
@@ -764,7 +774,7 @@ export function renderSetup(ctx) {
         const checked = m.enhancements.some((sel) => same(sel, e));
         const line = el(`<div class="checkline" style="align-items:flex-start">
           <input type="checkbox" ${checked ? "checked" : ""} />
-          <span><strong>${esc(e.name)}</strong> <span class="subtitle">— ${e.universal ? `Universal${e.group ? " · " + esc(e.group) : ""} · ` : ""}${esc(enhancementCategoryLabel(e.category))}${e.category === "other" && e.forType ? " (" + esc(e.forType) + ")" : ""}${e.points ? " · " + e.points + " pts" : ""}${mods ? " · " + esc(mods) : ""}</span>${isStale ? ' <span class="chip tag dim">past niet bij type</span>' : ""}${e.description ? abilityBodyHtml(e, esc, { keywords: false, phases: false }) : ""}</span>
+          <span><strong>${esc(e.name)}</strong> <span class="subtitle">— ${e.universal ? `Universal${e.group ? " · " + esc(e.group) : ""} · ` : ""}${esc(enhancementCategoryLabel(e.category))}${e.category === "other" && e.forType ? " (" + esc(e.forType) + ")" : ""}${e.points ? " · " + e.points + " pts" : ""}${mods ? " · " + esc(mods) : ""}</span>${isStale ? ` <span class="chip tag dim">${rorMayUse(e, m, army) ? "past niet bij type" : "niet toegestaan in een RoR"}</span>` : ""}${e.description ? abilityBodyHtml(e, esc, { keywords: false, phases: false }) : ""}</span>
         </div>`);
         line.querySelector("input").addEventListener("change", (ev) => {
           if (ev.target.checked) m.enhancements.push(JSON.parse(JSON.stringify(e)));

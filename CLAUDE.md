@@ -276,6 +276,11 @@ laadt dezelfde URL.
   db.json, backup `.bak-hosexcel`); `XLSX=<pad>` wijst het bestand aan. "Scourge of Aqshy"-varianten
   en Warhammer-Legends-units (Hellflayer/Hellstriders/Seeker Chariot) worden niet gematcht — die
   staan niet in BSData. Voor een andere faction: kopieer en pas de `FACTION`-constante + xlsx aan.
+- **RoR en enhancements** (Army Composition 3.5, GHB 4.1; Luc 24-12-2026): enhancements uit faction
+  rules mogen niet op een unit in een Regiment of Renown, tenzij die unit een keyword heeft gelijk aan de
+  faction-naam; universal enhancements wel. `rorMayUse(enh, model, army)` in enhancements.js, gebruikt in
+  `enhancementFits(enh, model, army)` (picker) en `rosterWarnings` (waarschuwing). RoR-units hebben in
+  de set-up een eigen Enhancements-knop (`renderRoR`).
 - **Scourge of Ghyran (SoG) verwijderd**: met het nieuwe General's Handbook vervielen de SoG-opties.
   Sigdex flagt SoG via een BSData-conditie (`condition instanceOf … childId="f079-501a-2738-6845"`,
   zie `parseIsSoG`). In onze DB kwam SoG uitsluitend voor als **warscrolls** met "(Scourge of Ghyran)"

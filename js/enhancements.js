@@ -10,9 +10,10 @@ import { STAT_MODS, enhancementCategoryLabel } from "./factions.js";
 // Other enhancements: voor één of meer model-types (forTypes, of legacy forType) —
 // matcht op het model-type én op de keywords (zo geldt bv. een "Monster"-enhancement
 // ook voor een hero-monster, ook al is diens type "Hero").
-export function enhancementFits(enh, model) {
+export function enhancementFits(enh, model, army = null) {
   // Bijv. de universal Sparks of Aqshy: niet op units in een Regiment of Renown.
   if (enh.notInRoR && model.inRoR) return false;
+  if (!rorMayUse(enh, model, army)) return false;
   const kw = (model.keywords || []).map((k) => String(k).toUpperCase());
   const isHero = model.type === "Hero";
   if (enh.category === "monstrousTrait") return isHero && kw.includes("MONSTER");
@@ -22,6 +23,17 @@ export function enhancementFits(enh, model) {
     return types.some((t) => t === model.type || kw.includes(String(t).toUpperCase()));
   }
   return isHero;
+}
+
+// Army Composition 3.5 (GHB 4.1): enhancements uit faction rules mogen niet op een unit in een
+// Regiment of Renown, tenzij die unit een keyword heeft gelijk aan de naam van de faction
+// (bijv. een Daemon Prince die via zijn RoR het faction-keyword krijgt). Universal enhancements
+// zijn geen faction rules en blijven mogen.
+const kwNorm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+export function rorMayUse(enh, model, army) {
+  if (!model?.inRoR || enh?.universal || !army?.faction) return true;
+  const f = kwNorm(army.faction);
+  return (model.keywords || []).some((k) => kwNorm(k) === f);
 }
 
 // Enhancements zitten als volledig object op het model zelf (model.enhancements),
