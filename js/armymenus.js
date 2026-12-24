@@ -220,20 +220,28 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
     openModal(wrap, el);
   }
 
-  // Abilities die bij elkaar horen via een ability-keyword (bijv. alle Temptations van
-  // Hedonites of Slaanesh): uit battle traits, de formation, warscrolls, enhancements en lores.
-  // `models` = welke units meetellen. Geeft [{title, items: [{ab, owners: [model]}]}].
-  const hasKw = (ab, kw) => (ab?.keywords || []).some((k) => String(k).toLowerCase() === kw.toLowerCase());
-  function collectKeyword(kw, models) {
+  // Alle abilities van het leger die aan `match` voldoen, gegroepeerd naar herkomst:
+  // battle traits/AoR, formation, warscrolls (één keer per warscroll), enhancements, lores en
+  // (met `game: true`) seasonal rules, battleplan- en battle tactic-abilities.
+  // Geeft [{title, items: [{ab, owners: [model], from?}]}].
+  function collectAll(match, models, { game: withGame = false } = {}) {
     const groups = [];
     const add = (title, list) => { if (list.length) groups.push({ title, items: list }); };
-    add(army.aor ? `Army of Renown — ${army.aor}` : "Battle traits", (army.factionRules || []).filter((r) => hasKw(r, kw)).map((ab) => ({ ab, owners: [] })));
-    add(`Battle formation${army.subfaction ? " — " + army.subfaction : ""}`, (army.subfactionRules || []).filter((r) => hasKw(r, kw)).map((ab) => ({ ab, owners: [] })));
+    add(army.aor ? `Army of Renown — ${army.aor}` : "Battle traits", (army.factionRules || []).filter(match).map((ab) => ({ ab, owners: [] })));
+    add(`Battle formation${army.subfaction ? " — " + army.subfaction : ""}`, (army.subfactionRules || []).filter(match).map((ab) => ({ ab, owners: [] })));
+    if (withGame) {
+      add("Seasonal rules", (seasonalCache || []).filter(match).map((ab) => ({ ab, owners: [] })));
+      if (game?.battleplan) add(`Battleplan — ${game.battleplan.name}`, (game.battleplan.abilities || []).filter(match).map((ab) => ({ ab, owners: [] })));
+      const tact = [];
+      for (const t of game?.tactics || []) for (const ab of t.abilities || []) if (match(ab)) tact.push({ ab, owners: [], from: `Battle tactic: ${t.name}` });
+      for (const t of game?.enemyTactics || []) for (const ab of t.abilities || []) if (match(ab)) tact.push({ ab, owners: [], from: `Battle tactic (tegenstander): ${t.name}` });
+      add("Battle tactics", tact);
+    }
     // Warscrolls: dezelfde ability van meerdere units van één warscroll maar één keer tonen.
     const byKey = new Map();
     for (const m of models) {
       for (const ab of eff(m).model.abilities || []) {
-        if (!hasKw(ab, kw)) continue;
+        if (!match(ab)) continue;
         const key = `${m.name}|${ab.name}`;
         if (byKey.has(key)) byKey.get(key).owners.push(m);
         else byKey.set(key, { ab, owners: [m] });
@@ -241,61 +249,140 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
     }
     add("Warscrolls", [...byKey.values()]);
     const enh = [];
-    for (const m of models) for (const e of eff(m).enhancements || []) if (hasKw(e, kw)) enh.push({ ab: e, owners: [m] });
+    for (const m of models) for (const e of eff(m).enhancements || []) if (match(e)) enh.push({ ab: e, owners: [m] });
     add("Enhancements", enh);
     const lores = [];
+    const hasWizard = army.models.some((m) => wizLevel(m) > 0), hasPriest = army.models.some((m) => prsLevel(m) > 0);
     for (const k of ["spellLore", "prayerLore", "manifestationLore"]) {
-      for (const e of army[k]?.entries || []) if (hasKw(e, kw)) lores.push({ ab: e, owners: [], from: army[k].name });
+      if ((k === "spellLore" && !hasWizard) || (k === "prayerLore" && !hasPriest)) continue;
+      for (const e of army[k]?.entries || []) if (match(e)) lores.push({ ab: (e.keywords || []).length ? e : { ...e, keywords: [k === "prayerLore" ? "Prayer" : "Spell"] }, owners: [], from: army[k].name });
     }
     add("Lores", lores);
     return groups;
   }
+  const hasKw = (ab, kw) => (ab?.keywords || []).some((k) => String(k).toLowerCase() === kw.toLowerCase());
+  const collectKeyword = (kw, models) => collectAll((ab) => hasKw(ab, kw), models);
   // Welke keyword-knoppen er zijn. Alleen zichtbaar als het leger zulke abilities heeft.
   const KEYWORD_MENUS = [{ id: "temptations", keyword: "Temptation", label: "Temptations", icon: "heart" }];
   const keywordMenus = () => KEYWORD_MENUS.filter((k) => collectKeyword(k.keyword, army.models).length);
 
-  // Gesorteerd per phase in speelvolgorde (deployment → start of battle round → start of turn →
-  // hero → … → end of turn). Eigen/enemy-varianten van dezelfde phase vallen samen; een ability
-  // die in meerdere phases kan, staat onder elk daarvan. Zonder phase (passives) komt achteraan.
+  // Seasonal rules: in een potje uit de game, anders uit het General's Handbook (async geladen).
+  let seasonalCache = game?.seasonalRules || null;
+  const ensureSeasonal = async () => {
+    if (seasonalCache) return;
+    try { seasonalCache = (await loadGamedata()).db.seasonalRules || []; } catch { seasonalCache = []; }
+  };
+
+  // Speelvolgorde (deployment → start of battle round → start of turn → hero → … → end of turn).
   const PHASE_ORDER = [
     { key: "deployment", label: "Deployment" },
     { key: "startOfRound", label: "Start of Battle Round" },
     ...PHASES.map((p) => ({ key: p.key, label: p.label })),
   ];
   const phaseType = (key) => String(key).replace(/^(own|enemy)-/, "");
+  const isPassive = (ab) => /^\s*\[passive\]/i.test(ab?.description || "");
+  // Phases van een ability; zonder phases-veld (lore-spells) afgeleid uit de timing tussen blokhaken.
+  function phasesOf(ab) {
+    if (ab?.phases?.length) return ab.phases;
+    const t = (/^\s*\[([^\]]+)\]/.exec(ab?.description || "") || [])[1] || "";
+    const out = [];
+    if (/deployment/i.test(t)) out.push("deployment");
+    if (/start of (the )?battle round/i.test(t)) out.push("startOfRound");
+    const sides = (who) => (/^your$/i.test(who) ? ["own"] : /^enemy$/i.test(who) ? ["enemy"] : ["own", "enemy"]);
+    for (const m of t.matchAll(/\b(your|enemy|any)\s+(hero|movement|shooting|charge|combat)\s+phase/gi)) {
+      for (const sd of sides(m[1])) out.push(`${sd}-${m[2].toLowerCase()}`);
+    }
+    for (const m of t.matchAll(/\b(start|end) of (your|any|the enemy|enemy)?\s*turn/gi)) {
+      const who = (m[2] || "any").replace(/^the /i, "");
+      for (const sd of sides(who)) out.push(`${sd}-${m[1].toLowerCase()}`);
+    }
+    // Spells en prayers zonder timing: die doe je in je eigen hero phase.
+    if (!out.length && (ab?.isSpell || (ab?.keywords || []).some((k) => /^(spell|prayer)$/i.test(k)))) out.push("own-hero");
+    return out;
+  }
+
+  // Eén ability-kaartje met de herkomst erboven (unitnaam of "Battle trait"); unit → klikbaar.
+  function sourcedCard({ ab, owners, from, source }) {
+    const names = [...new Set(owners.map((m) => m.name))];
+    const extra = owners.length > names.length ? ` (${owners.length}×)` : "";
+    const who = names.length ? `${names.join(", ")}${extra}` : (from || source.replace(/^Battle traits$/, "Battle trait").replace(/^Seasonal rules$/, "Seasonal rule"));
+    const node = el(`<div class="ability ${owners.length ? "" : "faction"}">
+      <div class="owner">${esc(who)}</div>
+      <span class="aname">${esc(ab.name)}</span>${from && names.length ? ` <span class="asrc">— ${esc(from)}</span>` : ""}
+      ${ab.oncePerBattle ? ' <span class="chip tag">Once per battle</span>' : ""}
+      ${ab.value ? ` <span class="chip tag">${(ab.keywords || []).some((k) => /prayer/i.test(k)) ? "Chant" : "Cast"} ${esc(ab.value)}</span>` : ""}
+      ${abilityBodyHtml(ab, esc)}
+    </div>`);
+    if (owners.length) makeClickable(node, owners[0]);
+    return node;
+  }
+
+  // Items onder phase-koppen in speelvolgorde. side: "all" | "own" | "enemy".
+  function drawByPhase(body, items, side = "all") {
+    const fits = (p) => side === "all" || !/^(own|enemy)-/.test(p) || p.startsWith(side + "-");
+    const known = new Set(PHASE_ORDER.map((p) => p.key));
+    for (const ph of PHASE_ORDER) {
+      const inPhase = items.filter((it) => phasesOf(it.ab).some((p) => phaseType(p) === ph.key && fits(p)));
+      if (!inPhase.length) continue;
+      body.appendChild(el(`<h3 class="phase-head">${esc(ph.label)}</h3>`));
+      for (const it of inPhase) body.appendChild(sourcedCard(it));
+    }
+    if (side === "all") {
+      const rest = items.filter((it) => !phasesOf(it.ab).some((p) => known.has(phaseType(p))));
+      if (rest.length) {
+        body.appendChild(el(`<h3 class="phase-head">Zonder vaste phase</h3>`));
+        for (const it of rest) body.appendChild(sourcedCard(it));
+      }
+    }
+  }
+
   function showKeywordMenu(k) {
     const groups = collectKeyword(k.keyword, activeModels());
     const wrap = el(`<div><h2>${icon(k.icon)} ${esc(k.label)}</h2>
       <p class="subtitle">Alle abilities met het keyword ${esc(k.keyword)} in dit leger${game ? " (units die nog meedoen)" : ""}, per phase in de volgorde van het spel.</p>
       <div data-body></div></div>`);
     const body = wrap.querySelector("[data-body]");
-    const items = groups.flatMap((g) => g.items.map((it) => ({ ...it, source: g.title })));
-    const card = ({ ab, owners, from, source }) => {
-      const names = [...new Set(owners.map((m) => m.name))];
-      const extra = owners.length > names.length ? ` (${owners.length}×)` : "";
-      const who = names.length ? `${names.join(", ")}${extra}` : source.replace(/^Battle traits$/, "Battle trait");
-      const node = el(`<div class="ability ${owners.length ? "" : "faction"}">
-        <div class="owner">${esc(who)}</div>
-        <span class="aname">${esc(ab.name)}</span>${from ? ` <span class="asrc">— ${esc(from)}</span>` : ""}
-        ${ab.oncePerBattle ? ' <span class="chip tag">Once per battle</span>' : ""}
-        ${abilityBodyHtml(ab, esc)}
-      </div>`);
-      if (owners.length) makeClickable(node, owners[0]);
-      return node;
-    };
-    const known = new Set(PHASE_ORDER.map((p) => p.key));
-    for (const ph of PHASE_ORDER) {
-      const inPhase = items.filter((it) => (it.ab.phases || []).some((p) => phaseType(p) === ph.key));
-      if (!inPhase.length) continue;
-      body.appendChild(el(`<h3>${esc(ph.label)}</h3>`));
-      for (const it of inPhase) body.appendChild(card(it));
-    }
-    const rest = items.filter((it) => !(it.ab.phases || []).some((p) => known.has(phaseType(p))));
-    if (rest.length) {
-      body.appendChild(el(`<h3>Zonder vaste phase</h3>`));
-      for (const it of rest) body.appendChild(card(it));
-    }
+    drawByPhase(body, groups.flatMap((g) => g.items.map((it) => ({ ...it, source: g.title }))));
     if (!body.children.length) body.appendChild(el(`<p class="empty">Geen ${esc(k.label.toLowerCase())} (meer) beschikbaar.</p>`));
+    openModal(wrap, el);
+  }
+
+  // Alle abilities van het leger per phase (Luc 24-12-2026). Abilities met een eigen keyword-knop
+  // (Temptations) staan daar en niet hier; passives staan apart onderaan.
+  async function showPhasesMenu() {
+    await ensureSeasonal();
+    const own = new Set(keywordMenus().map((k) => k.keyword.toLowerCase()));
+    const notOwnButton = (ab) => !(ab?.keywords || []).some((kw) => own.has(String(kw).toLowerCase()));
+    const groups = collectAll(notOwnButton, activeModels(), { game: true });
+    const all = groups.flatMap((g) => g.items.map((it) => ({ ...it, source: g.title })));
+    const active = all.filter((it) => !isPassive(it.ab));
+    const passives = all.filter((it) => isPassive(it.ab));
+    const skipped = KEYWORD_MENUS.filter((k) => own.has(k.keyword.toLowerCase())).map((k) => k.label);
+    let side = "all";
+    const wrap = el(`<div><h2>${icon("list")} Abilities per phase</h2>
+      <p class="subtitle">Alles van je leger${game ? " (units die nog meedoen)" : ""} in de volgorde van het spel.${skipped.length ? ` ${esc(skipped.join(", "))} staan onder hun eigen knop.` : ""}</p>
+      <div class="chips phase-side">
+        <button class="chip active" data-side="all">Alles</button>
+        <button class="chip" data-side="own">Mijn beurt</button>
+        <button class="chip" data-side="enemy">Beurt tegenstander</button>
+      </div>
+      <div data-body></div></div>`);
+    const body = wrap.querySelector("[data-body]");
+    const draw = () => {
+      body.innerHTML = "";
+      drawByPhase(body, active, side);
+      if (passives.length) {
+        body.appendChild(el(`<h3 class="phase-head">Passive (altijd actief)</h3>`));
+        for (const it of passives) body.appendChild(sourcedCard(it));
+      }
+      if (!body.children.length) body.appendChild(el(`<p class="empty">Geen abilities gevonden in dit leger.</p>`));
+    };
+    for (const b of wrap.querySelectorAll("[data-side]")) b.addEventListener("click", () => {
+      side = b.dataset.side;
+      for (const x of wrap.querySelectorAll("[data-side]")) x.classList.toggle("active", x === b);
+      draw();
+    });
+    draw();
     openModal(wrap, el);
   }
 
@@ -491,6 +578,7 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
       <button class="small" data-menu="tactics">${icon("flag")} Battle tactics</button>
       <button class="small" data-menu="spells">${icon("zap")} Spells</button>
       <button class="small" data-menu="rules">${icon("book")} Rules</button>
+      <button class="small" data-menu="phases" title="Alle abilities van je leger per phase">${icon("list")} Per phase</button>
       <button class="small" data-menu="rulesearch" title="Zoek in de core rules, het General's Handbook en de FAQ">${icon("search")} Regels zoeken</button>
       <button class="small" data-menu="enh">${icon("star")} Enhancements</button>
       ${keywordMenus().map((k) => `<button class="small" data-menu="kw:${k.id}">${icon(k.icon)} ${esc(k.label)}</button>`).join("")}
@@ -502,6 +590,7 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
     tactics: showTacticsMenu, spells: showSpellsMenu, rules: showRulesMenu,
     enh: showEnhancementsMenu, units: showUnitsMenu, regiments: showRegimentsMenu,
     rulesearch: () => openRulesSearch({ el, esc }),
+    phases: showPhasesMenu,
   };
   function wireButtons(root) {
     for (const b of root.querySelectorAll("[data-menu]")) {
@@ -514,6 +603,6 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
   return {
     buttonsHtml, wireButtons, makeClickable, loreCard, showModelPopup, showTacticSteps, enhDetail, renderLoresDisplay,
     showTacticsMenu, showSpellsMenu, showRulesMenu, showEnhancementsMenu, showUnitsMenu, showRegimentsMenu,
-    showBattleplanMenu, showOpponentMenu, openDamage, showKeywordMenu,
+    showBattleplanMenu, showOpponentMenu, openDamage, showKeywordMenu, showPhasesMenu,
   };
 }

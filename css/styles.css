@@ -1019,3 +1019,6 @@ button.rb-tocrow:hover { background: var(--bg-input); }
 .rb-recent { align-items: center; margin-top: 6px; }
 .rules-search-modal .modal { width: min(720px, 100%); }
 .kw-inline { font-variant: small-caps; font-weight: 600; letter-spacing: 0.02em; }
+/* Abilities per phase (armymenus.js showPhasesMenu) */
+.phase-side { margin: 6px 0 4px; }
+h3.phase-head { margin: 18px 0 6px; padding-bottom: 4px; border-bottom: 2px solid var(--gold-soft); color: var(--gold); }

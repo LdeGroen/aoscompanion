@@ -859,6 +859,14 @@ met dit leger, dan staan die er wel. (Een toernooigame staat op het toernooi en 
   battle round → start of turn → hero → … → end of turn; own/enemy samen, een ability met meerdere
   phases staat onder elk). De knop staat er alleen als het leger zulke abilities heeft.
   Een nieuw keyword is één regel extra in `KEYWORD_MENUS`.
+- **Per phase-knop** (`showPhasesMenu`, Luc 24-12-2026): alle abilities van het leger in speelvolgorde
+  (`drawByPhase`, gedeeld met de keyword-knoppen), met filter Alles / Mijn beurt / Beurt tegenstander.
+  Bronnen via `collectAll(match, models, {game: true})`: battle traits/AoR, formation, seasonal rules
+  (uit de game, anders het GHB), battleplan- en battle tactic-abilities, warscrolls (actieve units),
+  enhancements en lores (spell lore alleen met wizard, prayer lore alleen met priest). Abilities met
+  het keyword van een eigen keyword-knop (Temptation) blijven eruit. Passives (`[Passive]`) staan
+  apart onderaan. Zonder phases-veld leidt `phasesOf` de phase af uit de timing tussen blokhaken; een
+  spell/prayer zonder timing valt onder de eigen hero phase.
 
 ## Companion: topbar-knoppen + enhancement-volgorde
 - **Battle tactics-knop** in de companion-topbar (naast Tegenstander): `showTacticsMenu` toont jouw
