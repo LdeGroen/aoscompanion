@@ -868,6 +868,8 @@ met dit leger, dan staan die er wel. (Een toernooigame staat op het toernooi en 
   (Temptation). Passives (`[Passive]`) staan
   apart onderaan. Zonder phases-veld leidt `phasesOf` de phase af uit de timing tussen blokhaken; een
   spell/prayer zonder timing valt onder de eigen hero phase.
+- Beide pop-ups (keyword-knoppen en Per phase) hebben een plakkende balk `.phase-nav` (`fillPhaseNav`)
+  met een knop per aanwezige phase-kop (korte naam in `data-short`) die ernaartoe scrollt.
 
 ## Companion: topbar-knoppen + enhancement-volgorde
 - **Battle tactics-knop** in de companion-topbar (naast Tegenstander): `showTacticsMenu` toont jouw

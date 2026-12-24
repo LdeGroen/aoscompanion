@@ -1022,3 +1022,8 @@ button.rb-tocrow:hover { background: var(--bg-input); }
 /* Abilities per phase (armymenus.js showPhasesMenu) */
 .phase-side { margin: 6px 0 4px; }
 h3.phase-head { margin: 18px 0 6px; padding-bottom: 4px; border-bottom: 2px solid var(--gold-soft); color: var(--gold); }
+.phase-nav { position: sticky; top: -24px; z-index: 2; display: flex; gap: 6px; overflow-x: auto; flex-wrap: nowrap;
+  margin: 8px -16px 0; padding: 8px 16px; background: var(--bg-card); border-bottom: 1px solid var(--border); scrollbar-width: thin; }
+.phase-nav[hidden] { display: none; }
+.phase-nav .chip { white-space: nowrap; flex: none; }
+h3.phase-head { scroll-margin-top: 60px; }

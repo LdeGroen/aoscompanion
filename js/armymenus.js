@@ -275,10 +275,23 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
 
   // Speelvolgorde (deployment → start of battle round → start of turn → hero → … → end of turn).
   const PHASE_ORDER = [
-    { key: "deployment", label: "Deployment" },
-    { key: "startOfRound", label: "Start of Battle Round" },
-    ...PHASES.map((p) => ({ key: p.key, label: p.label })),
+    { key: "deployment", label: "Deployment", short: "Deployment" },
+    { key: "startOfRound", label: "Start of Battle Round", short: "Start round" },
+    ...PHASES.map((p) => ({ key: p.key, label: p.label, short: p.label.replace(/ Phase$/, "").replace(/^(Start|End) of Turn$/, (_, a) => `${a} turn`) })),
   ];
+  // Navigatiebalk met een knop per phase-kop in `body`; plakt bovenaan tijdens het scrollen.
+  function fillPhaseNav(nav, body) {
+    nav.innerHTML = "";
+    for (const h of body.querySelectorAll("h3.phase-head")) {
+      const b = el(`<button class="chip">${esc(h.dataset.short || h.textContent)}</button>`);
+      b.addEventListener("click", () => {
+        h.scrollIntoView({ behavior: "smooth", block: "start" });
+        for (const x of nav.children) x.classList.toggle("active", x === b);
+      });
+      nav.appendChild(b);
+    }
+    nav.hidden = nav.children.length < 2;
+  }
   const phaseType = (key) => String(key).replace(/^(own|enemy)-/, "");
   const isPassive = (ab) => /^\s*\[passive\]/i.test(ab?.description || "");
   // Phases van een ability; zonder phases-veld (lore-spells) afgeleid uit de timing tussen blokhaken.
@@ -324,13 +337,13 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
     for (const ph of PHASE_ORDER) {
       const inPhase = items.filter((it) => phasesOf(it.ab).some((p) => phaseType(p) === ph.key && fits(p)));
       if (!inPhase.length) continue;
-      body.appendChild(el(`<h3 class="phase-head">${esc(ph.label)}</h3>`));
+      body.appendChild(el(`<h3 class="phase-head" data-short="${esc(ph.short)}">${esc(ph.label)}</h3>`));
       for (const it of inPhase) body.appendChild(sourcedCard(it));
     }
     if (side === "all") {
       const rest = items.filter((it) => !phasesOf(it.ab).some((p) => known.has(phaseType(p))));
       if (rest.length) {
-        body.appendChild(el(`<h3 class="phase-head">Zonder vaste phase</h3>`));
+        body.appendChild(el(`<h3 class="phase-head" data-short="Zonder phase">Zonder vaste phase</h3>`));
         for (const it of rest) body.appendChild(sourcedCard(it));
       }
     }
@@ -340,9 +353,11 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
     const groups = collectKeyword(k.keyword, activeModels());
     const wrap = el(`<div><h2>${icon(k.icon)} ${esc(k.label)}</h2>
       <p class="subtitle">Alle abilities met het keyword ${esc(k.keyword)} in dit leger${game ? " (units die nog meedoen)" : ""}, per phase in de volgorde van het spel.</p>
+      <div class="phase-nav" data-nav></div>
       <div data-body></div></div>`);
     const body = wrap.querySelector("[data-body]");
     drawByPhase(body, groups.flatMap((g) => g.items.map((it) => ({ ...it, source: g.title }))));
+    fillPhaseNav(wrap.querySelector("[data-nav]"), body);
     if (!body.children.length) body.appendChild(el(`<p class="empty">Geen ${esc(k.label.toLowerCase())} (meer) beschikbaar.</p>`));
     openModal(wrap, el);
   }
@@ -368,16 +383,18 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
         <button class="chip" data-side="own">Mijn beurt</button>
         <button class="chip" data-side="enemy">Beurt tegenstander</button>
       </div>
+      <div class="phase-nav" data-nav></div>
       <div data-body></div></div>`);
     const body = wrap.querySelector("[data-body]");
     const draw = () => {
       body.innerHTML = "";
       drawByPhase(body, active, side);
       if (passives.length) {
-        body.appendChild(el(`<h3 class="phase-head">Passive (altijd actief)</h3>`));
+        body.appendChild(el(`<h3 class="phase-head" data-short="Passive">Passive (altijd actief)</h3>`));
         for (const it of passives) body.appendChild(sourcedCard(it));
       }
       if (!body.children.length) body.appendChild(el(`<p class="empty">Geen abilities gevonden in dit leger.</p>`));
+      fillPhaseNav(wrap.querySelector("[data-nav]"), body);
     };
     for (const b of wrap.querySelectorAll("[data-side]")) b.addEventListener("click", () => {
       side = b.dataset.side;
