@@ -1342,7 +1342,7 @@ schrijft met 250 ms vertraging naar schijf.
 | `update-points-sigdex.mjs` | Punten van units en Regiments of Renown bijwerken |
 | `fix-regiment-options.mjs` | Regiment-opties + sub-hero-keywords uit Sigdex (hoofdleger gaat vóór Armies of Renown) |
 | `audit-warscrolls-sigdex.mjs "<faction>"` | Kaartjes vs Sigdex: stats, wapens, abilities, keywords (read-only) |
-| `fix-warscroll-gaps.mjs` | Aanvullen: ward, ontbrekende abilities, keywords, champion/musician/banner |
+| `fix-warscroll-gaps.mjs` | Aanvullen: ward, ontbrekende abilities, keywords, champion/musician/banner. Een Sigdex-ability met dezelfde tekst als een ability waarvan Sigdex de naam niet meer kent = hernoemd → naam overnemen i.p.v. toevoegen (24-12-2026; `EIGEN_NAMEN` = onze bewuste schrijfwijzen, bijv. Bestial Onslaught). `update-army-gaps.mjs` doet hetzelfde in opgeslagen legers |
 | `fix-weapons.mjs` | Wapens: koppelen, hernoemen, stats, weapon abilities, ontbrekende toevoegen |
 | `fix-timings.mjs` | Fases van abilities afleiden uit hun timing (regels hieronder) |
 | `sync-ability-text.mjs` | Ability-teksten (kaartjes, faction rules, enhancements) **letterlijk** van Sigdex, mét originele timing; ook in opgeslagen legers |
@@ -1355,6 +1355,7 @@ schrijft met 250 ms vertraging naar schijf.
 | `fix-enhancement-points.mjs` (`FACTION="…"`) | Enhancement-punten van één faction gelijk aan BSData — op 09-10-2026 voor alle 242 enhancements gelijk aan Sigdex; controleer dat na het draaien (kosten op de selectionEntry zelf, geen kosten = 0; SoA blijft); ook de kopieën op `model.enhancements`. ⚠ `refresh-<faction>.mjs` neemt enhancement-punten **niet** mee — na een nieuw boek dit script draaien (09-10-2026: Sons of Behemat had bij 21 enhancements geen punten) |
 | `audit-unitpoints-bsdata.mjs` | Read-only: unitpunten (= Sigdex) naast de actuele BSData, met welke legers een afwijkende unit gebruiken. 09-10-2026: 876 van 877 gelijk; het ene verschil (Crypt Flayers 90 vs 140) is een tweede entryLink in BSData naar dezelfde unit, niet echt. Units met een eigen naam (Gelgus Pust, Kurnoth Hunters, Hobgrotz Vandalz) vindt het niet in BSData |
 | `fix-universal-lore-points.mjs` | Punten van de universal manifestation lores, vaste lijst volgens **Sigdex** (Primal Energy 10, Forbidden Power 20, Morbid Conjuration 20, de rest 0). BSData rekende op 09-10-2026 20/10/20 voor Aetherwrought/Twilit/Krondspine; dat is even doorgevoerd en op Lucs verzoek teruggedraaid. Ook de kopie op `army.manifestationLore` |
+| `dedupe-renamed.mjs` | Eenmalig 24-12-2026: dubbele abilities met identieke tekst (Sigdex hernoemde op 22-12 o.a. Painbringers, Blood Stalkers, Sylvaneth-kaartjes) → de huidige Sigdex-naam blijft, ook in opgeslagen legers. Herhaalbaar (REPORT=1) |
 | `remove-stale-abilities.mjs` | Expliciete lijst (met Luc doorgenomen): oude abilities weg die onder een nieuwe Sigdex-naam al op het kaartje stonden — een uitzondering op "nooit weghalen" |
 | `fix-unsourced-text.mjs` | Expliciete lijst: tikfouten in namen rechtzetten + tekst overnemen |
 | `rename-warscrolls-sigdex.mjs` | Warscrolls hernoemen naar de Sigdex-naam: vervangt elke exact gelijke string in alle aoscompanion-data (kaartje, regiment-opties, RoR/AoR, legers, lijst-momentopnames). Stopt als de nieuwe naam al bestaat |
