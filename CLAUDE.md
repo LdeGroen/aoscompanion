@@ -447,7 +447,10 @@ laadt dezelfde URL.
     kiesbaar met "Toon Warhammer Legends-units", met "(Legends)" in de keuzelijst, rosterwaarschuwing en
     Legends-chip in de database. Vergelijken zonder schrijven: `aor-compare-all.mjs`. Dbsync meldt AoR-
     wijzigingen nog steeds als handwerk; afhandelen = dit script draaien en de items afvinken
-    (`mark-handwerk-aor.mjs` als voorbeeld).
+    (`mark-handwerk-aor.mjs` als voorbeeld). **Sinds 28-12-2026 draait dbsync dit script zelf** bij elke
+    AoR-wijziging bij Sigdex (geen handwerk meer).
+  - `add-aor-units.mjs` matcht `battleProfile.armyOfRenown` nu ook zonder lidwoord ("Iron March" =
+    "The Iron March"); zo kwamen op 28-12-2026 de Immolator en Linebreaker Cogfort (aorOnly) erbij.
   - **AoR-only warscrolls** (bijv. "Legion of the First Prince Bloodletters", "Allies of the Free
     Cities Vulkyn Flameseekers") staan in de faction-blob met `aorOnly: "<AoR-naam>"` en in de
     `units` van die AoR. `pickModel` (setup) en de kaartjes-kiezer van de tegenstander (companion,
@@ -1242,8 +1245,10 @@ de Sigdex-stand van de vorige keer in `dbsync/basis.json`.
   Doorvoeren/Afwijzen → blob `dbupdates-akkoord`, alleen geldig als `updatedBy` de admin is; `pending`
   voert het binnen 5 min uit): nieuw battletome (andere publicatie, ≥ 4 nieuwe units of ≥ 40% gewijzigd;
   `add-from-sigdex MODE=full` + alle syncs) en nieuwe faction (idem + blob `factionlist` die de app bij
-  het inloggen in `AOS_FACTIONS` zet). **Handwerk** (alleen melding): AoR nieuw/gewijzigd (behalve alleen enhancement-punten)/verdwenen
-  (de AoR-importer las BSData), verdwenen of samengevoegde faction, GHB-wijziging.
+  het inloggen in `AOS_FACTIONS` zet). **Handwerk** (alleen melding): verdwenen of samengevoegde faction, GHB-wijziging.
+  **AoR's** (nieuw/gewijzigd/verdwenen) gaan sinds 28-12-2026 **automatisch**: `plan.aorSync` → stap
+  `aor-sigdex` (`sync-aor-sigdex.mjs`, leest `SIGDEX_MAIN`; schrijft en maakt een backup alleen bij een
+  echte wijziging) na `aor-enhancement-punten` en `aor-units`; de AoR-namen komen als notitie in het log.
 - **Status** in blob `dbupdates` (`lastCheck`, `lastChange`, `log`, `pending`, `lastError`); de app
   toont een balk op het startscherm bij nieuwe wijzigingen (per gebruiker in localStorage onthouden)
   of, voor de admin, bij items die op akkoord wachten. Knop "Updates" in het Database-scherm.
