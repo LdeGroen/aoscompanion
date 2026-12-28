@@ -321,7 +321,7 @@ export function renderDatabase(ctx) {
           stdBtn.addEventListener("click", () => selectFaction(f, null));
           kids.appendChild(stdBtn);
           for (const a of aors) {
-            const aBtn = el(`<button class="faction-child ${active && aor === a.name ? "primary" : ""}" data-aor>${icon("star")} ${esc(a.name)}</button>`);
+            const aBtn = el(`<button class="faction-child ${active && aor === a.name ? "primary" : ""}" data-aor>${icon("star")} ${esc(a.name)}${a.legends ? ' <span class="chip legends">Legends</span>' : ""}</button>`);
             aBtn.addEventListener("click", () => selectFaction(f, a.name));
             kids.appendChild(aBtn);
           }
@@ -482,7 +482,7 @@ export function renderDatabase(ctx) {
     if (!a) { app.appendChild(el(`<p class="empty">Deze Army of Renown is niet (meer) beschikbaar.</p>`)); return; }
 
     const head = el(`<div class="card">
-      <div class="card-header"><h2>${icon("star")} ${esc(a.name)}</h2><span class="chip tag">${esc(a.faction)}</span></div>
+      <div class="card-header"><h2>${icon("star")} ${esc(a.name)}</h2><span class="chip tag">${esc(a.faction)}</span>${a.legends ? ' <span class="chip legends">Legends</span>' : ""}</div>
       <p class="subtitle">Army of Renown — andere faction rules, enhancements, lores en een beperkte unit-keuze. Kies hem in de set-up om er een leger mee te bouwen.</p>
       <button class="small" data-std>${icon("back")} Terug naar standaard ${esc(a.faction)}</button>
     </div>`);
@@ -539,16 +539,27 @@ export function renderDatabase(ctx) {
       // Korte én volledige naamvorm ("Dexcessa" ↔ "Dexcessa, the Talon of Slaanesh")
       const aliasN = (s) => normUnit(String(s || "").split(",")[0]);
       const wantedAll = new Set([...wanted, ...(a.units || []).map(aliasN)].filter(Boolean));
-      const models = (db?.models || []).filter((m) => wantedAll.has(normUnit(m.name)) || wantedAll.has(aliasN(m.name)));
-      const found = new Set(models.flatMap((m) => [normUnit(m.name), aliasN(m.name)]));
-      for (const m of models.sort((x, y) => x.name.localeCompare(y.name))) {
-        const row = el(`<div class="card-header clickable" style="padding:8px 0;border-bottom:1px dashed var(--border)"><span><strong>${esc(m.name)}</strong> <span class="subtitle">${esc(m.type || "")}</span></span><span class="subtitle">${m.points != null ? m.points + " pts" : ""}</span></div>`);
-        row.addEventListener("click", () => openModal(buildModelPopupContent(m, { el, esc }), el));
-        list.appendChild(row);
+      // Units uit de eigen faction-database, plus (alsoFactions) die van andere factions.
+      const fill = (pool) => {
+        list.innerHTML = "";
+        const seen = new Set();
+        const models = pool.filter((p) => (wantedAll.has(normUnit(p.m.name)) || wantedAll.has(aliasN(p.m.name))) && !seen.has(normUnit(p.m.name)) && seen.add(normUnit(p.m.name)));
+        const found = new Set(models.flatMap((p) => [normUnit(p.m.name), aliasN(p.m.name)]));
+        for (const { m, f } of models.sort((x, y) => x.m.name.localeCompare(y.m.name))) {
+          const row = el(`<div class="card-header clickable" style="padding:8px 0;border-bottom:1px dashed var(--border)"><span><strong>${esc(m.name)}</strong> <span class="subtitle">${esc(m.type || "")}${f ? " · " + esc(f) : ""}</span></span><span class="subtitle">${m.points != null ? m.points + " pts" : ""}</span></div>`);
+          row.addEventListener("click", () => openModal(buildModelPopupContent(m, { el, esc }), el));
+          list.appendChild(row);
+        }
+        // Units die in de AoR staan maar (nog) niet in een faction-database matchen
+        const missing = (a.units || []).filter((n) => !found.has(normUnit(n)) && !found.has(aliasN(n)));
+        for (const n of missing) list.appendChild(el(`<div class="card-header" style="padding:8px 0;border-bottom:1px dashed var(--border)"><span><strong>${esc(n)}</strong></span><span class="subtitle">niet in database</span></div>`));
+      };
+      const eigen = (db?.models || []).map((m) => ({ m, f: "" }));
+      fill(eigen);
+      if ((a.alsoFactions || []).length) {
+        Promise.all(a.alsoFactions.map((f) => sharedb.loadFactionDb(f).then((r) => (r.db.models || []).filter((m) => !m.aorOnly).map((m) => ({ m, f })), () => [])))
+          .then((extra) => { if (list.isConnected) fill([...eigen, ...extra.flat()]); });
       }
-      // Units die in de AoR staan maar (nog) niet in de faction-database matchen
-      const missing = (a.units || []).filter((n) => !found.has(normUnit(n)));
-      for (const n of missing) list.appendChild(el(`<div class="card-header" style="padding:8px 0;border-bottom:1px dashed var(--border)"><span><strong>${esc(n)}</strong></span><span class="subtitle">niet in database</span></div>`));
     }
     app.appendChild(card);
   }

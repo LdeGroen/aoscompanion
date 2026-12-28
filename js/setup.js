@@ -247,6 +247,13 @@ export function renderSetup(ctx) {
       // Army of Renown: alleen de toegestane faction-units (strikt). Geen units
       // bekend → geen beperking. Universal manifestations blijven altijd kiesbaar.
       const a = currentArmyAoR();
+      // AoR's met units uit andere factions (Legions of Nagash, Big Waaagh!, The Duardin
+      // Ascendant): die faction-databases ook laden; de AoR-unitlijst filtert ze hieronder.
+      if (a && (a.alsoFactions || []).length && (a.units || []).length) {
+        const extra = await Promise.all(a.alsoFactions.map((f) => sharedb.loadFactionDb(f).then((r) => r.db.models || [], () => [])));
+        const eigen = new Set(factionModels.map((m) => normUnit(m.name)));
+        factionModels = [...factionModels, ...extra.flat().filter((m) => !eigen.has(normUnit(m.name)) && !m.aorOnly)];
+      }
       if (a && (a.units || []).length) {
         // Ook hier korte én volledige naamvorm toestaan (zie nameAlias).
         const aliasN = (s) => normUnit(String(s || "").split(",")[0]);
@@ -296,6 +303,7 @@ export function renderSetup(ctx) {
     if (army.models.some(isHero) && !army.models.some((m) => m.isGeneral)) w.push("Nog geen General gekozen.");
     const legendsInArmy = army.models.filter((m) => m.legends);
     if (legendsInArmy.length) w.push(`Warhammer Legends (niet legaal in matched play): ${legendsInArmy.map((m) => m.name).join(", ")}.`);
+    if (currentArmyAoR()?.legends) w.push(`Army of Renown ${army.aor} is Warhammer Legends (niet legaal in matched play).`);
     const uniq = {};
     for (const m of army.models) if (m.unique) uniq[m.name] = (uniq[m.name] || 0) + 1;
     for (const [n, c] of Object.entries(uniq)) if (c > 1) w.push(`Unique unit meer dan 1× in het leger: ${n}.`);
@@ -1085,11 +1093,13 @@ export function renderSetup(ctx) {
     // (eigen faction rules, enhancements, lores en een beperkte unit-keuze).
     if (aorList === null) loadAoR().then(() => rerender());
     const aorWrap = base.querySelector("[data-aor]");
-    const aors = aorForFaction();
+    // Legends-AoR's (White Dwarf, door Sigdex als Legends gemarkeerd) alleen met de Legends-
+    // schakelaar, of als dit leger er al een heeft.
+    const aors = aorForFaction().filter((a) => !a.legends || army.showLegends || a.name === army.aor);
     if (aorList === null) {
       aorWrap.appendChild(el(`<p class="subtitle">Armies of Renown laden…</p>`));
     } else if (aors.length) {
-      const aw = el(`<div style="margin-top:6px"><label>Army of Renown</label><select id="army-aor"><option value="">— geen (standaard) —</option>${aors.map((a) => `<option value="${esc(a.name)}" ${a.name === army.aor ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select>${army.aor ? `<p class="subtitle">Army of Renown actief: eigen faction rules en enhancements, en alleen de toegestane units zijn kiesbaar.</p>` : ""}</div>`);
+      const aw = el(`<div style="margin-top:6px"><label>Army of Renown</label><select id="army-aor"><option value="">— geen (standaard) —</option>${aors.map((a) => `<option value="${esc(a.name)}" ${a.name === army.aor ? "selected" : ""}>${esc(a.name)}${a.legends ? " (Legends)" : ""}</option>`).join("")}</select>${army.aor ? `<p class="subtitle">Army of Renown actief: eigen faction rules en enhancements, en alleen de toegestane units zijn kiesbaar.</p>` : ""}</div>`);
       aw.querySelector("#army-aor").addEventListener("change", async (e) => {
         army.aor = e.target.value || null;
         await applyArmyOfRenownDefaults();

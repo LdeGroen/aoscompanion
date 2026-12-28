@@ -437,6 +437,17 @@ laadt dezelfde URL.
     beperkt tot de AoR-units (universal manifestations blijven kiesbaar). AoR en subfaction
     sluiten elkaar uit; van faction wisselen wist `army.aor`. Companion leest gewoon
     `army.factionRules` + `army.models`, dus AoR werkt daar automatisch.
+  - **Sigdex-sync van de AoR's** (28-12-2026, `ko-import/sync-aor-sigdex.mjs`, REPORT/prod, backup
+    `.bak-aorsync`): battle traits, enhancements (zonder Scourge-varianten), lores en de unitlijst (incl.
+    Scourge of Aqshy-units, zonder Ghyran) komen uit Sigdex; ontbrekende AoR's erbij, verdwenen weg; bij
+    opgeslagen legers met `army.aor` worden de battle traits vervangen als de kopie nog gelijk is aan de
+    oude tekst. Velden: `alsoFactions` = andere factions waar AoR-units vandaan komen (Legions of Nagash,
+    Big Waaagh!, The Duardin Ascendant, Ironsunz, Throngankor Alliance) — `pickModel` en `drawAoRView`
+    laden die faction-databases erbij; `legends: true` (Sigdex `legends`, White Dwarf-AoR's) — alleen
+    kiesbaar met "Toon Warhammer Legends-units", met "(Legends)" in de keuzelijst, rosterwaarschuwing en
+    Legends-chip in de database. Vergelijken zonder schrijven: `aor-compare-all.mjs`. Dbsync meldt AoR-
+    wijzigingen nog steeds als handwerk; afhandelen = dit script draaien en de items afvinken
+    (`mark-handwerk-aor.mjs` als voorbeeld).
   - **AoR-only warscrolls** (bijv. "Legion of the First Prince Bloodletters", "Allies of the Free
     Cities Vulkyn Flameseekers") staan in de faction-blob met `aorOnly: "<AoR-naam>"` en in de
     `units` van die AoR. `pickModel` (setup) en de kaartjes-kiezer van de tegenstander (companion,

@@ -225,22 +225,24 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
   // (met `game: true`) seasonal rules, battleplan- en battle tactic-abilities.
   // Geeft [{title, items: [{ab, owners: [model], from?}]}].
   function collectAll(match, models, { game: withGame = false, lores: withLores = true } = {}) {
+    // Oude/rommelige data: een rules-veld kan een object zijn i.p.v. een lijst (zie asList in setup.js).
+    const L = (v) => (Array.isArray(v) ? v : v && typeof v === "object" ? Object.values(v) : []);
     const groups = [];
     const add = (title, list) => { if (list.length) groups.push({ title, items: list }); };
-    add(army.aor ? `Army of Renown — ${army.aor}` : "Battle traits", (army.factionRules || []).filter(match).map((ab) => ({ ab, owners: [] })));
-    add(`Battle formation${army.subfaction ? " — " + army.subfaction : ""}`, (army.subfactionRules || []).filter(match).map((ab) => ({ ab, owners: [] })));
+    add(army.aor ? `Army of Renown — ${army.aor}` : "Battle traits", L(army.factionRules).filter(match).map((ab) => ({ ab, owners: [] })));
+    add(`Battle formation${army.subfaction ? " — " + army.subfaction : ""}`, L(army.subfactionRules).filter(match).map((ab) => ({ ab, owners: [] })));
     if (withGame) {
-      add("Seasonal rules", (seasonalCache || []).filter(match).map((ab) => ({ ab, owners: [] })));
-      if (game?.battleplan) add(`Battleplan — ${game.battleplan.name}`, (game.battleplan.abilities || []).filter(match).map((ab) => ({ ab, owners: [] })));
+      add("Seasonal rules", L(seasonalCache).filter(match).map((ab) => ({ ab, owners: [] })));
+      if (game?.battleplan) add(`Battleplan — ${game.battleplan.name}`, L(game.battleplan.abilities).filter(match).map((ab) => ({ ab, owners: [] })));
       const tact = [];
-      for (const t of game?.tactics || []) for (const ab of t.abilities || []) if (match(ab)) tact.push({ ab, owners: [], from: `Battle tactic: ${t.name}` });
-      for (const t of game?.enemyTactics || []) for (const ab of t.abilities || []) if (match(ab)) tact.push({ ab, owners: [], from: `Battle tactic (tegenstander): ${t.name}` });
+      for (const t of L(game?.tactics)) for (const ab of L(t.abilities)) if (match(ab)) tact.push({ ab, owners: [], from: `Battle tactic: ${t.name}` });
+      for (const t of L(game?.enemyTactics)) for (const ab of L(t.abilities)) if (match(ab)) tact.push({ ab, owners: [], from: `Battle tactic (tegenstander): ${t.name}` });
       add("Battle tactics", tact);
     }
     // Warscrolls: dezelfde ability van meerdere units van één warscroll maar één keer tonen.
     const byKey = new Map();
     for (const m of models) {
-      for (const ab of eff(m).model.abilities || []) {
+      for (const ab of L(eff(m).model.abilities)) {
         if (!match(ab)) continue;
         const key = `${m.name}|${ab.name}`;
         if (byKey.has(key)) byKey.get(key).owners.push(m);
@@ -249,13 +251,13 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
     }
     add("Warscrolls", [...byKey.values()]);
     const enh = [];
-    for (const m of models) for (const e of eff(m).enhancements || []) if (match(e)) enh.push({ ab: e, owners: [m] });
+    for (const m of models) for (const e of L(eff(m).enhancements)) if (match(e)) enh.push({ ab: e, owners: [m] });
     add("Enhancements", enh);
     const lores = [];
     const hasWizard = army.models.some((m) => wizLevel(m) > 0), hasPriest = army.models.some((m) => prsLevel(m) > 0);
     for (const k of withLores ? ["spellLore", "prayerLore", "manifestationLore"] : []) {
       if ((k === "spellLore" && !hasWizard) || (k === "prayerLore" && !hasPriest)) continue;
-      for (const e of army[k]?.entries || []) if (match(e)) lores.push({ ab: (e.keywords || []).length ? e : { ...e, keywords: [k === "prayerLore" ? "Prayer" : "Spell"] }, owners: [], from: army[k].name });
+      for (const e of L(army[k]?.entries)) if (match(e)) lores.push({ ab: (e.keywords || []).length ? e : { ...e, keywords: [k === "prayerLore" ? "Prayer" : "Spell"] }, owners: [], from: army[k].name });
     }
     add("Lores", lores);
     return groups;
