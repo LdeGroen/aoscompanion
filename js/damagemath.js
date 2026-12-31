@@ -76,6 +76,7 @@ export function wardChance(ward) {
 export const DEFAULT_OPTS = {
   models: 1,          // aantal modellen dat met dit wapen aanvalt
   attacksBonus: 0,
+  extraAttacks: 0,    // losse extra attacks voor de hele unit (bijv. +1 per champion)
   hitBonus: 0,
   woundBonus: 0,
   rendBonus: 0,
@@ -102,7 +103,7 @@ export function weaponDamage(weapon, target, opts = {}) {
     return { unknown: true, attacks: 0, hits: 0, wounds: 0, unsaved: 0, damage: 0 };
   }
 
-  const attacks = Math.max(0, (perModel + o.attacksBonus) * Math.max(1, o.models));
+  const attacks = Math.max(0, (perModel + o.attacksBonus) * Math.max(1, o.models) + (Number(o.extraAttacks) || 0));
   const hit = rollChance(hitT, o.hitBonus, o.rerollHits);
   const wound = rollChance(woundT, o.woundBonus, o.rerollWounds);
 

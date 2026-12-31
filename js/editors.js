@@ -57,6 +57,16 @@ export function buildModelEditor({ container, m, el, esc, onChange = () => {} })
         <input type="number" id="m-priest" min="0" value="${esc(m.priestLevel)}" />
       </div>
     </div>
+    <div class="row tight">
+      <div>
+        <label>Models per unit</label>
+        <input type="number" id="m-modelcount" min="1" value="${esc(m.modelCount ?? "")}" placeholder="bijv. 10" />
+      </div>
+      <div>
+        <label>Base size</label>
+        <input type="text" id="m-basesize" value="${esc(m.baseSize || "")}" placeholder="bijv. 32mm, 105 x 70mm" />
+      </div>
+    </div>
     <div class="checkline"><input type="checkbox" id="m-fly" ${m.fly ? "checked" : ""} /><span>Fly</span></div>
     <div class="checkline"><input type="checkbox" id="m-champ" ${m.champion ? "checked" : ""} /><span>In unit met Champion</span></div>
     <div class="checkline"><input type="checkbox" id="m-mus" ${m.musician ? "checked" : ""} /><span>In unit met Musician</span></div>
@@ -173,6 +183,8 @@ export function buildModelEditor({ container, m, el, esc, onChange = () => {} })
     m.name = form.querySelector("#m-name").value;
     m.type = form.querySelector("#m-type").value;
     m.move = form.querySelector("#m-move").value.trim();
+    { const mc = parseInt(form.querySelector("#m-modelcount").value); if (mc > 0) m.modelCount = mc; else delete m.modelCount; }
+    { const bs = form.querySelector("#m-basesize").value.trim(); if (bs) m.baseSize = bs; else delete m.baseSize; }
     m.health = parseInt(form.querySelector("#m-health").value) || 1;
     m.control = parseInt(form.querySelector("#m-control").value) || 0;
     m.controlBonus = parseInt(form.querySelector("#m-controlbonus").value) || 0;

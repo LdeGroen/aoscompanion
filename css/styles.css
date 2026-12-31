@@ -1035,3 +1035,9 @@ h3.phase-head { margin: 18px 0 6px; padding-bottom: 4px; border-bottom: 2px soli
 .phase-nav[hidden] { display: none; }
 .phase-nav .chip { white-space: nowrap; flex: none; }
 h3.phase-head { scroll-margin-top: 60px; }
+/* Database: plakkende sectiebalk (addSectionNav) */
+.section-nav { position: sticky; top: 0; z-index: 5; display: flex; gap: 6px; overflow-x: auto; flex-wrap: nowrap;
+  margin: 0 -4px 10px; padding: 8px 4px; background: var(--bg); border-bottom: 1px solid var(--border); scrollbar-width: thin; }
+.section-nav .chip { white-space: nowrap; flex: none; }
+.section-nav .chip.active { background: linear-gradient(180deg, var(--gold-bright), var(--gold)); border-color: var(--gold-dark); color: #fff; font-weight: 600; }
+.db-section { scroll-margin-top: 58px; }

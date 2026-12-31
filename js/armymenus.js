@@ -1,7 +1,8 @@
 import { phaseLabel, enhancementCategoryLabel, PHASES } from "./factions.js";
 import { effectiveModel, modLabel } from "./enhancements.js";
 import { icon } from "./icons.js";
-import { openModal, buildModelPopupContent } from "./modelview.js";
+import { openModal, buildModelPopupContent, weaponTable } from "./modelview.js";
+import { filterWeapons } from "./weaponoptions.js";
 import { loadGamedata } from "./battleplans.js";
 import { buildBattleplanDetail } from "./battleplanview.js";
 import { openDamageCalculator } from "./damage.js";
@@ -592,6 +593,54 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
 
   // Alle knoppen op een rij, in dezelfde volgorde als de speelmodus. `extra` (html)
   // komt vooraan (bijv. de score-modus-schakelaar). Tegenstander en battleplan alleen in een potje.
+  // Movement / Shooting / Combat (Luc 31-12-2026): per actieve unit de move-characteristic,
+  // de ranged- of de melee-profielen, met enhancements en gekozen wapenopties verwerkt.
+  const unitModels = (m) => {
+    const n = parseInt(m.modelCount) || 0;
+    return n ? n * (m.reinforced ? 2 : 1) : 0;
+  };
+  function showStatMenu(kind) {
+    const titles = { move: "Movement", shooting: "Shooting", combat: "Combat" };
+    const wrap = el(`<div><h2>${titles[kind]}</h2><div data-list></div></div>`);
+    const list = wrap.querySelector("[data-list]");
+    const units = activeModels().filter((m) => m.type !== "Faction terrain" || kind !== "move");
+    const sizeChip = (m) => {
+      const n = unitModels(m);
+      return m.type === "Manifestation" ? "" : `<span class="chip tag">${n ? `${n} model${n === 1 ? "" : "len"}` : "1+ models"}${m.reinforced ? " · reinforced" : ""}</span>`;
+    };
+    if (kind === "move") {
+      const rows = units.map((m) => ({ m, M: eff(m).model, ch: eff(m).changed })).filter((x) => x.M.move !== undefined && x.M.move !== "");
+      rows.sort((a, b) => (parseFloat(b.M.move) || 0) - (parseFloat(a.M.move) || 0));
+      if (!rows.length) list.appendChild(el(`<p class="empty">Geen units met een move-characteristic.</p>`));
+      const table = el(`<table class="statgrid move-table"><thead><tr><th>Unit</th><th class="num">Move</th><th></th></tr></thead><tbody></tbody></table>`);
+      for (const { m, M, ch } of rows) {
+        const tr = el(`<tr>
+          <td><strong>${esc(m.name)}</strong> ${sizeChip(m)}</td>
+          <td class="num"><strong>${esc(String(M.move))}"</strong>${ch?.has?.("move") ? " ✦" : ""}</td>
+          <td>${M.fly ? '<span class="chip tag">Fly</span>' : ""}</td>
+        </tr>`);
+        makeClickable(tr, m);
+        table.querySelector("tbody").appendChild(tr);
+      }
+      if (rows.length) list.appendChild(el(`<div class="weapons-wrap"></div>`)).appendChild(table);
+    } else {
+      const field = kind === "shooting" ? "rangedAttacks" : "meleeAttacks";
+      let any = false;
+      for (const m of units) {
+        const ws = filterWeapons(eff(m).model[field] || [], m);
+        if (!ws.length) continue;
+        any = true;
+        const card = el(`<div class="card inner"><div class="card-header"><strong>${esc(m.name)}</strong>${sizeChip(m)}</div></div>`);
+        card.appendChild(weaponTable(ws, el, esc, null, kind === "shooting" ? "ranged" : "melee"));
+        makeClickable(card, m);
+        list.appendChild(card);
+      }
+      if (!any) list.appendChild(el(`<p class="empty">Geen units met ${kind === "shooting" ? "ranged" : "melee"} weapons.</p>`));
+      else list.insertBefore(el(`<p class="subtitle">Attacks per model. Klik op een unit voor de hele warscroll.</p>`), list.firstChild);
+    }
+    openModal(wrap, el);
+  }
+
   function buttonsHtml() {
     return `${game ? `<button class="small" data-menu="opponent">${icon("shield")} Tegenstander</button>` : ""}
       <button class="small" data-menu="damage">${icon("dice")} Schade</button>
@@ -600,6 +649,9 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
       <button class="small" data-menu="spells">${icon("zap")} Spells</button>
       <button class="small" data-menu="rules">${icon("book")} Rules</button>
       <button class="small" data-menu="phases" title="Alle abilities van je leger per phase">${icon("list")} Per phase</button>
+      <button class="small" data-menu="move" title="Move-characteristic van al je units">${icon("chevron")} Movement</button>
+      <button class="small" data-menu="shooting" title="Ranged weapons van al je units">${icon("zap")} Shooting</button>
+      <button class="small" data-menu="combat" title="Melee weapons van al je units">${icon("sword")} Combat</button>
       <button class="small" data-menu="rulesearch" title="Zoek in de core rules, het General's Handbook en de FAQ">${icon("search")} Regels zoeken</button>
       <button class="small" data-menu="enh">${icon("star")} Enhancements</button>
       ${keywordMenus().map((k) => `<button class="small" data-menu="kw:${k.id}">${icon(k.icon)} ${esc(k.label)}</button>`).join("")}
@@ -612,6 +664,7 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
     enh: showEnhancementsMenu, units: showUnitsMenu, regiments: showRegimentsMenu,
     rulesearch: () => openRulesSearch({ el, esc }),
     phases: showPhasesMenu,
+    move: () => showStatMenu("move"), shooting: () => showStatMenu("shooting"), combat: () => showStatMenu("combat"),
   };
   function wireButtons(root) {
     for (const b of root.querySelectorAll("[data-menu]")) {

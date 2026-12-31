@@ -368,22 +368,55 @@ export function renderDatabase(ctx) {
 
     if (search.trim()) { drawSearchResults(); return; }
 
+    const navStart = app.children.length;
     // Alle Regiments of Renown bij elkaar (eigen keuze onderaan de factionlijst)
-    if (faction === ROR_VIEW) { drawRoR(); return; }
-
+    if (faction === ROR_VIEW) drawRoR();
     // General's Handbook: battle tactics, battleplans en seasonal rules (game-breed)
-    if (faction === GHB_VIEW) { drawGeneralsHandbook(); return; }
-
+    else if (faction === GHB_VIEW) drawGeneralsHandbook();
     // Army of Renown gekozen → toon de AoR-eigen rules/enhancements/lores/units
-    if (aor) { drawAoRView(); return; }
-
-    drawModels();
-    drawEnhancements();
-    drawLores();
-    drawRules("Faction rules", db.factionRules);
-    for (const [sub, data] of Object.entries(db.subfactions)) {
-      if (data.rules?.length) drawRules(`Subfaction rules — ${sub}`, data.rules);
+    else if (aor) drawAoRView();
+    else {
+      drawModels();
+      drawEnhancements();
+      drawLores();
+      drawRules("Faction rules", db.factionRules);
+      for (const [sub, data] of Object.entries(db.subfactions)) {
+        if (data.rules?.length) drawRules(`Subfaction rules — ${sub}`, data.rules);
+      }
     }
+    addSectionNav(navStart);
+  }
+
+  // Plakkende balk met een knop per sectie (kaart met een h2), zoals de phase-balk in Per phase
+  // (Luc 31-12-2026). Alleen bij twee of meer secties.
+  function addSectionNav(start) {
+    const cards = [...app.children].slice(start)
+      .filter((c) => c.matches(".card") && c.querySelector(":scope > h2, :scope > .card-header > h2"));
+    if (cards.length < 2) return;
+    const nav = el(`<div class="section-nav"></div>`);
+    for (const card of cards) {
+      const h = card.querySelector(":scope > h2, :scope > .card-header > h2");
+      const label = h.textContent.trim().replace(/^Subfaction rules — /, "").replace(/\s*\(\d+\)$/, "");
+      card.classList.add("db-section");
+      const b = el(`<button class="chip">${esc(label)}</button>`);
+      b.addEventListener("click", () => {
+        // Direct springen: smooth scrollen over de lange Models-sectie duurt seconden.
+        window.scrollTo({ top: card.getBoundingClientRect().top + window.scrollY - nav.offsetHeight - 6, behavior: "auto" });
+        for (const x of nav.children) x.classList.toggle("active", x === b);
+      });
+      nav.appendChild(b);
+    }
+    app.insertBefore(nav, cards[0]);
+    // Actieve knop volgt het scrollen; de listener ruimt zichzelf op zodra deze balk weg is.
+    const spy = () => {
+      if (!nav.isConnected) { window.removeEventListener("scroll", spy); return; }
+      let idx = -1;
+      cards.forEach((c, i) => { if (c.getBoundingClientRect().top <= 70) idx = i; });
+      [...nav.children].forEach((x, i) => x.classList.toggle("active", i === idx));
+      const act = nav.children[idx];
+      if (act && (act.offsetLeft < nav.scrollLeft || act.offsetLeft + act.offsetWidth > nav.scrollLeft + nav.clientWidth)) nav.scrollLeft = act.offsetLeft - 8;
+    };
+    window.addEventListener("scroll", spy, { passive: true });
   }
 
   // ---------- Zoeken ----------

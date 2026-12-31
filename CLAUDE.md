@@ -895,6 +895,29 @@ met dit leger, dan staan die er wel. (Een toernooigame staat op het toernooi en 
   spell/prayer zonder timing valt onder de eigen hero phase.
 - Beide pop-ups (keyword-knoppen en Per phase) hebben een plakkende balk `.phase-nav` (`fillPhaseNav`)
   met een knop per aanwezige phase-kop (korte naam in `data-short`) die ernaartoe scrollt.
+- **Movement / Shooting / Combat** (`showStatMenu(kind)`, Luc 31-12-2026): per actieve unit de
+  move-characteristic (tabel, hoogste eerst, Fly-chip, ✦ bij een enhancement) of de ranged/melee-
+  profielen (`weaponTable` met `filterWeapons` + enhancements), met het aantal models. Klik = warscroll.
+
+## Database: sectiebalk (Luc 31-12-2026)
+`addSectionNav(start)` in database.js zet boven de secties (elke `.card` met een h2: Models, de
+enhancement-categorieën, Lores, Faction rules, formations; ook in AoR- en GHB-weergave) een plakkende
+balk `.section-nav`. Knoppen springen direct (geen smooth: de Models-sectie is ~15.000 px); de
+actieve knop volgt het scrollen (listener ruimt zichzelf op als de balk uit het DOM is).
+
+## Base size en unitgrootte (Luc 31-12-2026)
+`model.baseSize` (tekst zoals Sigdex: "32mm", "170 x 105mm", "28.5mm [1], 25mm [4]") komt uit Sigdex'
+openbare `warscrolls.json` via `ko-import/add-basesize-sigdex.mjs` (ook RoR-, universal- en
+legerkopieën; dbsync-stap `base-sizes`). Faction terrain/manifestations hebben vaak "Use model" →
+geen waarde. De warscroll-popup (`unitInfoHtml`) toont Unitgrootte + Base size; beide (en
+`modelCount`) zijn bewerkbaar in `buildModelEditor`. MSRP bewust niet (Luc).
+
+## Schade: champion
+Advanced Rules, Command Models 1.0: +1 Attacks op de wapens van elke champion. `championCount(m,
+models)` in damage.js (vlag `champion` of keyword `CHAMPION`/`CHAMPION (a/b)` = a per b models, min 1;
+niet RUINOUS CHAMPION); `extraAttacks` in damagemath (los opgeteld, niet per model). Niet op een
+optiewapen (`w.count`) en niet op Companion-wapens tenzij de unit BEAST is. Vinkje "Champion (+1
+attack)" bij de aanvaller (`s.champOff`, uit = gesneuveld).
 
 ## Companion: topbar-knoppen + enhancement-volgorde
 - **Battle tactics-knop** in de companion-topbar (naast Tegenstander): `showTacticsMenu` toont jouw

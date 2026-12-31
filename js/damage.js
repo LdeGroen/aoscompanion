@@ -2,6 +2,7 @@ import { effectiveModel } from "./enhancements.js";
 import { filterWeapons } from "./weaponoptions.js";
 import { openModal } from "./modelview.js";
 import { weaponDamage, num } from "./damagemath.js";
+import { weaponAbilities } from "./modelview.js";
 import { icon } from "./icons.js";
 import { loadFactionDb } from "./sharedb.js";
 import { AOS_FACTIONS } from "./factions.js";
@@ -58,6 +59,7 @@ function defaults() {
     off: {},         // wapensleutel -> uitgezet (true); standaard staat alles aan
     counts: {},      // stand|unit|wapensleutel -> aantal modellen (alleen als je het zelf aanpast)
     reinf: {},       // stand|unit -> reinforced (tegenstander/vrij)
+    champOff: {},    // stand|unit -> true = champion niet meerekenen (bijv. gesneuveld)
     buffs: {},       // wapensleutel -> buffs
     saveMod: 0, rerollSaves: "none", noSave: false, wardOverride: "",
   };
@@ -65,6 +67,19 @@ function defaults() {
 
 // Unitgrootte: `modelCount` uit Sigdex (ontbreekt → 1), reinforced verdubbelt.
 const unitSize = (m) => (parseInt(m?.modelCount) || 1) * (m?.reinforced ? 2 : 1);
+
+// Champion (Advanced Rules, Command Models 1.0): +1 Attacks op de wapens van elke champion in de
+// unit. Aantal: 1, of bij "CHAMPION (1/10)" 1 per 10 models. Companion-wapens (het rijdier) alleen
+// als de unit een BEAST is. Bron: de vlag `champion` op het kaartje of het keyword.
+const CHAMP_KW = /^champion(?:\s*\((\d+)\s*\/\s*(\d+)\))?$/i;
+export function championCount(m, models) {
+  const kw = (m?.keywords || []).map((k) => CHAMP_KW.exec(String(k).trim())).find(Boolean);
+  if (!m?.champion && !kw) return 0;
+  if (kw?.[1]) return Math.max(1, Math.floor(models / Number(kw[2])) * Number(kw[1]));
+  return 1;
+}
+const isBeastUnit = (m) => m?.type === "Beast" || (m?.keywords || []).some((k) => /^beast$/i.test(String(k).trim()));
+const isCompanionWeapon = (w) => weaponAbilities(w.bonuses).some((b) => /^companion\b/i.test(b));
 
 // Faction-databases voor de vrije stand; één keer per sessie geladen (offline uit de cache).
 const factionCache = new Map();
@@ -86,6 +101,7 @@ export function openDamageCalculator({ army, game, el, esc, saveData }) {
   s.buffs = s.buffs || {};
   s.counts = s.counts || {};
   s.reinf = s.reinf || {};
+  s.champOff = s.champOff || {};
   s.freeA = s.freeA || { faction: "", unit: "" };
   s.freeT = s.freeT || { faction: "", unit: "" };
 
@@ -221,6 +237,17 @@ export function openDamageCalculator({ army, game, el, esc, saveData }) {
   // Aantal modellen per unit+wapen; standaard de unitgrootte (bij een optiewapen het gekozen aantal).
   const countKey = (w) => `${s.mode}|${attacker()?.name || ""}|${keyOf(w)}`;
   const countOf = (w) => Math.max(1, Number(s.counts[countKey(w)]) || Number(w.count) || (unitSize({ ...attacker(), reinforced: isReinforced() }) - (w.rest || 0)));
+  // Champions in de gekozen unit (0 = geen of uitgezet). Ze dragen het basiswapen, niet een optiewapen.
+  const champions = () => {
+    const m = attacker();
+    if (!m || s.champOff[reinfKey()]) return 0;
+    return championCount(m, unitSize({ ...m, reinforced: isReinforced() }));
+  };
+  const champExtra = (w) => {
+    if (w.count) return 0;
+    if (isCompanionWeapon(w) && !isBeastUnit(attacker())) return 0;
+    return Math.min(champions(), countOf(w));
+  };
   // Let op: het bestaande object wordt aangevuld, niet vervangen. De steppers en
   // chips houden een verwijzing naar dít object vast; zetten we er een kopie voor
   // in de plaats, dan schrijven ze in een losgeraakt object en verandert er niets.
@@ -381,6 +408,7 @@ export function openDamageCalculator({ army, game, el, esc, saveData }) {
       r: weaponDamage(w, t, {
         ...buffsOf(w),
         models: countOf(w),
+        extraAttacks: champExtra(w),
         saveMod: s.saveMod,
         rerollSaves: s.rerollSaves,
         noSave: s.noSave,
@@ -415,7 +443,7 @@ export function openDamageCalculator({ army, game, el, esc, saveData }) {
       }
       const b = buffsOf(w);
       tb.appendChild(el(`<tr>
-        <td>${esc(w.name)}${countOf(w) > 1 ? ` <span class="subtitle">×${countOf(w)}</span>` : ""}${buffCount(b) ? ` <span class="chip tag">${buffCount(b)} buff${buffCount(b) === 1 ? "" : "s"}</span>` : ""}</td>
+        <td>${esc(w.name)}${countOf(w) > 1 ? ` <span class="subtitle">×${countOf(w)}</span>` : ""}${champExtra(w) ? ` <span class="subtitle">+${champExtra(w)} champion</span>` : ""}${buffCount(b) ? ` <span class="chip tag">${buffCount(b)} buff${buffCount(b) === 1 ? "" : "s"}</span>` : ""}</td>
         <td class="num">${fmt(r.attacks, 1)}</td>
         <td class="num">${fmt(r.hits)}</td>
         <td class="num">${fmt(r.wounds)}</td>
@@ -443,6 +471,15 @@ export function openDamageCalculator({ army, game, el, esc, saveData }) {
     if (!m) return;
     const n = unitSize({ ...m, reinforced: isReinforced() });
     attInfo.appendChild(el(`<span class="chip tag">${n} model${n === 1 ? "" : "len"}${parseInt(m.modelCount) ? "" : " (grootte onbekend)"}</span>`));
+    const nc = championCount(m, n);
+    if (nc) {
+      const cb = el(`<label class="dmg-check" title="Champion: +1 attack op elk wapen van de champion. Uitvinken als hij gesneuveld is."><input type="checkbox"${s.champOff[reinfKey()] ? "" : " checked"} /><span>${nc > 1 ? `${nc} champions` : "Champion"} (+1 attack)</span></label>`);
+      cb.querySelector("input").addEventListener("change", (e) => {
+        if (e.currentTarget.checked) delete s.champOff[reinfKey()]; else s.champOff[reinfKey()] = true;
+        recalc();
+      });
+      attInfo.appendChild(cb);
+    }
     if (s.mode === "mine") {
       if (m.reinforced) attInfo.appendChild(el(`<span class="chip tag">Reinforced</span>`));
       return;

@@ -89,8 +89,8 @@ export function openModal(contentEl, el) {
 // regiment van een ander mag (bijv. Guild Officer).
 // Labels: de Companion is Nederlands, de army repository (aosarmies.lucdegroen.nl) Engels.
 const UNIT_LABELS = {
-  nl: { size: "Unitgrootte", normal: "normaal", canReinf: "kan reinforced", unlimited: "onbeperkt", regiment: "Regiment", joinsAs: "Mag mee als", or: "of" },
-  en: { size: "Unit size", normal: "normally", canReinf: "reinforced", unlimited: "any", regiment: "Regiment", joinsAs: "Joins as", or: "or" },
+  nl: { size: "Unitgrootte", base: "Base size", normal: "normaal", canReinf: "kan reinforced", unlimited: "onbeperkt", regiment: "Regiment", joinsAs: "Mag mee als", or: "of" },
+  en: { size: "Unit size", base: "Base size", normal: "normally", canReinf: "reinforced", unlimited: "any", regiment: "Regiment", joinsAs: "Joins as", or: "or" },
 };
 function unitInfoHtml(m, esc, lang = "nl") {
   const L = UNIT_LABELS[lang] || UNIT_LABELS.nl;
@@ -103,6 +103,8 @@ function unitInfoHtml(m, esc, lang = "nl") {
       : `<b>${count} model${count === 1 ? "" : "s"}</b>${m.reinforceable ? ` · ${L.canReinf}: ${count * 2}` : ""}`;
     rows.push(`<div class="ws-info-row"><span class="ws-info-k">${icon("users", 14)} ${L.size}</span><span>${size}</span></div>`);
   }
+  // Base size uit Sigdex (add-basesize-sigdex.mjs); ook bij manifestations/terrain als die er een hebben.
+  if (m.baseSize) rows.push(`<div class="ws-info-row"><span class="ws-info-k">${icon("base", 14)} ${L.base}</span><span><b>${esc(m.baseSize)}</b></span></div>`);
   const opts = m.regimentOptions || [];
   if (opts.length) {
     const chips = opts.map((o) => {
