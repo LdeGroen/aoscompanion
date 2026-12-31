@@ -1245,7 +1245,15 @@ de Sigdex-stand van de vorige keer in `dbsync/basis.json`.
   Doorvoeren/Afwijzen → blob `dbupdates-akkoord`, alleen geldig als `updatedBy` de admin is; `pending`
   voert het binnen 5 min uit): nieuw battletome (andere publicatie, ≥ 4 nieuwe units of ≥ 40% gewijzigd;
   `add-from-sigdex MODE=full` + alle syncs) en nieuwe faction (idem + blob `factionlist` die de app bij
-  het inloggen in `AOS_FACTIONS` zet). **Handwerk** (alleen melding): verdwenen of samengevoegde faction, GHB-wijziging.
+  het inloggen in `AOS_FACTIONS` zet). **Puntkopieën in legers** (31-12-2026): `update-army-points.mjs` werkt `armies`, `opponentArmies` én
+  `inspirationArmies` bij (gespeelde potjes niet) en maakt alleen bij een echte wijziging een backup.
+  Naast de stap `legers-punten` in elke sync draait na `check` en elke `pending` (5 min)
+  `legersNaPuntwijziging()`: vingerafdruk van alle puntbronnen (faction-blobs, RoR, AoR-enhancements,
+  universal lores) in `dbsync/punten-vingerafdruk.txt`; gewijzigd (bijv. via de database-editor) →
+  legers bijwerken + log-entry zonder legernamen. **Niet-legaal-teken**: `armyIssues`/`illegalMark`/
+  `illegalSuffix` in armyexport.js (boven 2000 punten, Legends-units, unique dubbel) → rood `!` achter de
+  naam op home, inspiratie, recente tegenstanders, kijkversie (met reden) en `(!)` in legerkeuzelijsten.
+  **Handwerk** (alleen melding): verdwenen of samengevoegde faction, GHB-wijziging.
   **AoR's** (nieuw/gewijzigd/verdwenen) gaan sinds 28-12-2026 **automatisch**: `plan.aorSync` → stap
   `aor-sigdex` (`sync-aor-sigdex.mjs`, leest `SIGDEX_MAIN`; schrijft en maakt een backup alleen bij een
   echte wijziging) na `aor-enhancement-punten` en `aor-units`; de AoR-namen komen als notitie in het log.

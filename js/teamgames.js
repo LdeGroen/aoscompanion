@@ -7,6 +7,7 @@ import { openBattleplanModal } from "./battleplanview.js";
 import { parseListText } from "./listimport.js";
 import { AOS_FACTIONS } from "./factions.js";
 import { openModal } from "./modelview.js";
+import { illegalSuffix } from "./armyexport.js";
 
 // Team games: scrimdagen en teamtoernooien, naast losse games en (solo)toernooien.
 //
@@ -383,7 +384,7 @@ export function renderTeamGames(ctx) {
         <div><label>Aantal rondes</label><input type="number" id="e-rounds" min="1" value="3" /></div>
       </div>
       <label>Jouw leger</label>
-      <select id="e-army">${armies().map((a) => `<option value="${a.id}">${esc(a.name || "(naamloos)")} — ${esc(a.faction)}</option>`).join("")}</select>
+      <select id="e-army">${armies().map((a) => `<option value="${a.id}">${esc(a.name || "(naamloos)")}${illegalSuffix(a)} — ${esc(a.faction)}</option>`).join("")}</select>
       <label>Battleplans per ronde <span class="subtitle">(later aan te vullen)</span></label>
       <div id="e-plans"></div>` : ""}
       ${sizeField(size)}
@@ -545,7 +546,7 @@ export function renderTeamGames(ctx) {
       <div class="player-main">
         <input type="text" data-f="name" value="${esc(p.name)}" placeholder="Speler ${i + 1}" />
         ${p.isMe
-          ? `<select data-army><option value="">— jouw leger —</option>${armies().map((a) => `<option value="${a.id}"${a.id === p.armyId ? " selected" : ""}>${esc(a.name || "(naamloos)")}</option>`).join("")}</select>`
+          ? `<select data-army><option value="">— jouw leger —</option>${armies().map((a) => `<option value="${a.id}"${a.id === p.armyId ? " selected" : ""}>${esc(a.name || "(naamloos)")}${illegalSuffix(a)}</option>`).join("")}</select>`
           : `<select data-f="faction">${facOptions(p.faction)}</select>`}
       </div>
       <div class="player-sub">
@@ -668,7 +669,7 @@ export function renderTeamGames(ctx) {
       <div class="new-game"><h4>Nieuwe game</h4>
         <div class="row">
           <div><label>Tegen</label><select data-opp></select></div>
-          <div><label>Met leger</label><select data-army>${armies().map((a) => `<option value="${a.id}"${a.id === ev.myTeam.players.find((p) => p.isMe)?.armyId ? " selected" : ""}>${esc(a.name || "(naamloos)")}</option>`).join("")}</select></div>
+          <div><label>Met leger</label><select data-army>${armies().map((a) => `<option value="${a.id}"${a.id === ev.myTeam.players.find((p) => p.isMe)?.armyId ? " selected" : ""}>${esc(a.name || "(naamloos)")}${illegalSuffix(a)}</option>`).join("")}</select></div>
         </div>
         <button class="primary small" data-new>${icon("plus")} Game aanmaken</button>
       </div></div>`);
@@ -778,7 +779,7 @@ export function renderTeamGames(ctx) {
         <div><label>Locatie</label><input type="text" id="m-location" value="${esc(ev.location || "")}" /></div>
       </div>
       ${isT ? `<label>Organisatie</label><input type="text" id="m-org" value="${esc(ev.organization || "")}" />
-        <label>Jouw leger</label><select id="m-army">${armies().map((a) => `<option value="${a.id}"${a.id === ev.armyId ? " selected" : ""}>${esc(a.name || "(naamloos)")}</option>`).join("")}</select>` : ""}
+        <label>Jouw leger</label><select id="m-army">${armies().map((a) => `<option value="${a.id}"${a.id === ev.armyId ? " selected" : ""}>${esc(a.name || "(naamloos)")}${illegalSuffix(a)}</option>`).join("")}</select>` : ""}
       ${sizeField(size)}
       <div class="btnrow"><button class="primary" id="m-save">${icon("check")} Opslaan</button><button id="m-cancel">Annuleren</button></div>
     </div>`);

@@ -207,6 +207,14 @@ h1 svg.ic, .topbar .title svg.ic { vertical-align: -3px; margin-right: 2px; }
 .chip.kw.core { background: var(--gold-soft); color: var(--gold-dark); border-color: var(--gold-dark); font-weight: 600; }
 .chip.kw.cp { background: var(--gold-dark); color: #fff; border-color: var(--gold-dark); font-weight: 600; }
 
+/* Niet-legaal leger (boven de punten, Legends-units, unique dubbel): rood ! achter de naam */
+.illegal-mark {
+  display: inline-flex; align-items: center; justify-content: center; width: 1.15em; height: 1.15em;
+  margin-left: 6px; border-radius: 50%; background: var(--red, #b3261e); color: #fff;
+  font-size: 0.8em; font-weight: 700; vertical-align: middle; cursor: help;
+}
+.illegal-text { color: var(--red, #b3261e); }
+
 /* Warhammer Legends: unit is naar Legends verplaatst (niet in matched play) */
 .chip.legends {
   cursor: default; background: #f0e2e0; color: #8a3a2f; border-color: #d8b3ad;

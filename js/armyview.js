@@ -6,7 +6,7 @@ import { abilityBodyHtml } from "./abilityview.js";
 import { createArmyMenus } from "./armymenus.js";
 import { armyTotalsHtml } from "./armystats.js";
 import { buildListSnapshot, listBlock } from "./gamelist.js";
-import { armyPoints, POINTS_LIMIT, showExport } from "./armyexport.js";
+import { armyPoints, POINTS_LIMIT, showExport, armyIssues, illegalMark } from "./armyexport.js";
 import { copyToMyArmies } from "./opponents.js";
 
 // Kijkversie van een leger (Luc, 29-11-2026): tik op een legerkaartje op het startscherm (of
@@ -43,11 +43,12 @@ export function renderArmyView(ctx) {
   const formation = army.aor || army.subfaction;
   const lores = [["Spell lore", army.spellLore], ["Prayer lore", army.prayerLore], ["Manifestation lore", army.manifestationLore]].filter(([, l]) => l?.name);
   const kop = el(`<div class="card">
-    <h2>${esc(army.name || "(naamloos)")}</h2>
+    <h2>${esc(army.name || "(naamloos)")}${illegalMark(army)}</h2>
     ${opp ? `<div class="subtitle">${icon("shield", 12)} Tegenstander: ${esc(army.opponentName || "")}</div>` : ""}
     ${insp && army.source ? `<div class="subtitle">${icon("flag", 12)} ${esc(army.source)}</div>` : ""}
     <div class="subtitle">${esc(army.faction)}${formation ? " — " + esc(formation) + (army.aor ? " (Army of Renown)" : "") : ""}</div>
     <div class="subtitle">${armyPoints(army)}/${POINTS_LIMIT} punten · ${armyTotalsHtml(army, esc)}</div>
+    ${armyIssues(army).length ? `<div class="subtitle illegal-text"><span class="illegal-mark" style="margin:0 4px 0 0">!</span>Niet legaal: ${armyIssues(army).map(esc).join(" · ")}</div>` : ""}
     ${lores.length ? `<div class="subtitle">${lores.map(([k, l]) => `${esc(k)}: ${esc(l.name)}`).join(" · ")}</div>` : ""}
     ${(army.battleTactics || []).length ? `<div class="subtitle">Battle tactics: ${army.battleTactics.map(esc).join(", ")}</div>` : ""}
     <div class="btnrow">

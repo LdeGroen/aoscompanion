@@ -5,6 +5,7 @@ import { openModal } from "./modelview.js";
 import { parseListText } from "./listimport.js";
 import { listBlock, snapshotFromParsedList } from "./gamelist.js";
 import { buildArmyFromList, copyToMyArmies } from "./opponents.js";
+import { illegalMark } from "./armyexport.js";
 
 // Inspiratielijsten (Luc, 29-11-2026): lijsten die je ergens ziet (toernooi, forum) plakken en
 // bewaren. Zelfde verwerking als bij tegenstanders: `buildArmyFromList` maakt er een leger van
@@ -84,7 +85,7 @@ export function renderInspiration(ctx) {
   for (const a of lijst) {
     const formation = a.aor || a.subfaction;
     const card = el(`<div class="card">
-      <h3>${esc(a.name || "(naamloos)")}</h3>
+      <h3>${esc(a.name || "(naamloos)")}${illegalMark(a)}</h3>
       ${a.source ? `<div class="subtitle">${icon("flag", 12)} ${esc(a.source)}</div>` : ""}
       <div class="subtitle">${esc(a.faction)}${formation ? " — " + esc(formation) : ""}${a.importedList?.points ? ` · ${a.importedList.points} punten` : ""} · bewaard ${esc(fmtDate(a.createdAt))}</div>
       ${(a.unresolved || []).length ? `<div class="subtitle" style="color:var(--red)">Niet in de database: ${a.unresolved.map(esc).join(", ")}</div>` : ""}

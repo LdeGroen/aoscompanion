@@ -4,6 +4,7 @@ import { resultLabel } from "./scorecard.js";
 import { buildListSnapshot, listBlock } from "./gamelist.js";
 import { loadGamedata } from "./battleplans.js";
 import { openBattleplanModal } from "./battleplanview.js";
+import { illegalSuffix } from "./armyexport.js";
 
 // Toernooi-mode: een toernooi is een reeks companion-games voor één leger.
 // state.data.tournaments = [{ id, name, armyId, days, rounds, createdAt,
@@ -139,7 +140,7 @@ export function renderTournament(ctx) {
         <div><label>Aantal games</label><input type="number" id="t-rounds" min="1" value="3" /></div>
       </div>
       <label>Leger</label>
-      <select id="t-army">${state.data.armies.map((a) => `<option value="${a.id}">${esc(a.name || "(naamloos)")} — ${esc(a.faction)}</option>`).join("")}</select>
+      <select id="t-army">${state.data.armies.map((a) => `<option value="${a.id}">${esc(a.name || "(naamloos)")}${illegalSuffix(a)} — ${esc(a.faction)}</option>`).join("")}</select>
       <label>Battleplans per ronde <span class="subtitle">(liggen bij een toernooi meestal vooraf vast — later aan te vullen)</span></label>
       <div id="t-plans"></div>
       <div class="btnrow">

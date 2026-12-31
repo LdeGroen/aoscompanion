@@ -5,6 +5,7 @@ import { icon } from "./icons.js";
 import { resolveList, normName } from "./listimport.js";
 import { listBlock, fingerprint } from "./gamelist.js";
 import { recomputeTotals, resultLabel } from "./scorecard.js";
+import { illegalMark } from "./armyexport.js";
 
 // Recente tegenstanders (Luc, 29-11-2026): een lijst zoals "Mijn legers", maar dan met alles
 // waartegen je gespeeld hebt. Afgeleid uit het archief (`gameArchive`): één regel per
@@ -306,7 +307,7 @@ export function renderOpponents(ctx) {
     const card = el(`<div class="card">
       <div class="card-header">
         <div>
-          <h3>${esc(e.name)}${e.list?.army ? ` <span class="subtitle">— ${esc(e.list.army)}</span>` : ""}</h3>
+          <h3>${esc(e.name)}${army ? illegalMark(army) : ""}${e.list?.army ? ` <span class="subtitle">— ${esc(e.list.army)}</span>` : ""}</h3>
           <div class="subtitle">${esc(e.faction || "faction onbekend")}${formation ? " — " + esc(formation) : ""}${e.list?.points ? ` · ${e.list.points} punten` : ""}</div>
           <div class="subtitle">${e.games.length ? `${e.games.length} potje${e.games.length === 1 ? "" : "s"} (${w}W ${l}L${d ? ` ${d}D` : ""}) · laatst ${esc(fmtDate(e.last))}` : "niet meer in het archief"}${army ? ` · ${icon("edit", 12)} eigen versie` : ""}</div>
         </div>

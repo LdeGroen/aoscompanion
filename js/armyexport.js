@@ -18,6 +18,31 @@ export function armyPoints(army) {
   return models.reduce((s, m) => s + pointsOf(m), 0) + ror + (parseInt(army.subfactionPoints) || 0) + lores;
 }
 
+// Wat een leger niet-legaal maakt, te zien zonder de database (punten staan als kopie op het
+// leger en worden na een puntenupdate door ko-import/update-army-points.mjs bijgetrokken).
+// Leeg leger = nog in opbouw, geen melding.
+export function armyIssues(army) {
+  const models = army?.models || [];
+  if (!models.length) return [];
+  const w = [];
+  const p = armyPoints(army);
+  if (p > POINTS_LIMIT) w.push(`${p}/${POINTS_LIMIT} punten`);
+  const legends = models.filter((m) => m.legends);
+  if (legends.length) w.push(`Warhammer Legends: ${[...new Set(legends.map((m) => m.name))].join(", ")}`);
+  const uniq = {};
+  for (const m of models) if (m.unique) uniq[m.name] = (uniq[m.name] || 0) + 1;
+  for (const [n, c] of Object.entries(uniq)) if (c > 1) w.push(`${n} (unique) ${c}×`);
+  return w;
+}
+const escAttr = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+// Rood uitroepteken achter de legernaam; de reden staat in de tooltip.
+export function illegalMark(army) {
+  const w = armyIssues(army);
+  return w.length ? ` <span class="illegal-mark" title="Niet legaal: ${escAttr(w.join("; "))}">!</span>` : "";
+}
+// Voor <option>-teksten (geen HTML).
+export const illegalSuffix = (army) => (armyIssues(army).length ? " (!)" : "");
+
 function dropCount(army) {
   const aux = (army.models || []).filter((m) => !m.regimentId && !m.isLeader && !FREE_TYPES.has(m.type) && !m.fromTerrain).length;
   return (army.regiments || []).length + aux; // elk regiment + RoR = 1 drop

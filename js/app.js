@@ -16,6 +16,7 @@ import { armyTotalsHtml } from "./armystats.js";
 import { openAllBattleplansModal } from "./battleplanview.js";
 import { loadDbUpdates, dbUpdatesBanner, renderDbUpdates } from "./dbupdates.js";
 import { renderArmyView } from "./armyview.js";
+import { illegalMark } from "./armyexport.js";
 import { renderOpponents, opponentEntries } from "./opponents.js";
 import { renderInspiration } from "./inspiration.js";
 
@@ -519,7 +520,7 @@ function renderHome() {
     const card = el(`<div class="card clickable army-card" title="Bekijken: lijst, army rules en warscrolls">
       <div class="card-header">
         <div>
-          <h3>${esc(army.name || "(naamloos)")}</h3>
+          <h3>${esc(army.name || "(naamloos)")}${illegalMark(army)}</h3>
           <div class="subtitle">${esc(army.faction)}${army.subfaction ? " — " + esc(army.subfaction) : ""}${army.favorite && army.group ? ` · ${icon("folder", 12)} ${esc(army.group)}` : ""}</div>
           <div class="subtitle">${armyTotalsHtml(army, esc)}</div>
         </div>
