@@ -604,25 +604,23 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
     const wrap = el(`<div><h2>${titles[kind]}</h2><div data-list></div></div>`);
     const list = wrap.querySelector("[data-list]");
     const units = activeModels().filter((m) => m.type !== "Faction terrain" || kind !== "move");
-    const sizeChip = (m) => {
+    // Aantal models als gewone tekst onder de naam (een chip brak op mobiel letter voor letter af).
+    const sizeText = (m) => {
       const n = unitModels(m);
-      return m.type === "Manifestation" ? "" : `<span class="chip tag">${n ? `${n} model${n === 1 ? "" : "len"}` : "1+ models"}${m.reinforced ? " · reinforced" : ""}</span>`;
+      return m.type === "Manifestation" ? "" : `${n ? `${n} model${n === 1 ? "" : "len"}` : "1+ models"}${m.reinforced ? " · reinforced" : ""}`;
     };
     if (kind === "move") {
       const rows = units.map((m) => ({ m, M: eff(m).model, ch: eff(m).changed })).filter((x) => x.M.move !== undefined && x.M.move !== "");
       rows.sort((a, b) => (parseFloat(b.M.move) || 0) - (parseFloat(a.M.move) || 0));
       if (!rows.length) list.appendChild(el(`<p class="empty">Geen units met een move-characteristic.</p>`));
-      const table = el(`<table class="statgrid move-table"><thead><tr><th>Unit</th><th class="num">Move</th><th></th></tr></thead><tbody></tbody></table>`);
       for (const { m, M, ch } of rows) {
-        const tr = el(`<tr>
-          <td><strong>${esc(m.name)}</strong> ${sizeChip(m)}</td>
-          <td class="num"><strong>${esc(String(M.move))}"</strong>${ch?.has?.("move") ? " ✦" : ""}</td>
-          <td>${M.fly ? '<span class="chip tag">Fly</span>' : ""}</td>
-        </tr>`);
-        makeClickable(tr, m);
-        table.querySelector("tbody").appendChild(tr);
+        const row = el(`<div class="move-row">
+          <div class="move-name"><strong>${esc(m.name)}</strong>${sizeText(m) ? `<div class="subtitle">${sizeText(m)}</div>` : ""}</div>
+          <div class="move-val">${M.fly ? '<span class="chip tag">Fly</span>' : ""}<span class="move-num">${esc(String(M.move))}"${ch?.has?.("move") ? " ✦" : ""}</span></div>
+        </div>`);
+        makeClickable(row, m);
+        list.appendChild(row);
       }
-      if (rows.length) list.appendChild(el(`<div class="weapons-wrap"></div>`)).appendChild(table);
     } else {
       const field = kind === "shooting" ? "rangedAttacks" : "meleeAttacks";
       let any = false;
@@ -630,7 +628,7 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
         const ws = filterWeapons(eff(m).model[field] || [], m);
         if (!ws.length) continue;
         any = true;
-        const card = el(`<div class="card inner"><div class="card-header"><strong>${esc(m.name)}</strong>${sizeChip(m)}</div></div>`);
+        const card = el(`<div class="card inner"><strong>${esc(m.name)}</strong>${sizeText(m) ? `<div class="subtitle">${sizeText(m)}</div>` : ""}</div>`);
         card.appendChild(weaponTable(ws, el, esc, null, kind === "shooting" ? "ranged" : "melee"));
         makeClickable(card, m);
         list.appendChild(card);

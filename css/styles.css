@@ -1035,6 +1035,12 @@ h3.phase-head { margin: 18px 0 6px; padding-bottom: 4px; border-bottom: 2px soli
 .phase-nav[hidden] { display: none; }
 .phase-nav .chip { white-space: nowrap; flex: none; }
 h3.phase-head { scroll-margin-top: 60px; }
+/* Movement-pop-up: naam links (mag afbreken), move + Fly rechts */
+.move-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px dashed var(--border); }
+.move-name { flex: 1; min-width: 0; }
+.move-val { display: flex; align-items: center; gap: 6px; flex: none; }
+.move-val .chip { white-space: nowrap; }
+.move-num { font-weight: 700; font-size: 1.15rem; min-width: 3.2ch; text-align: right; }
 /* Database: plakkende sectiebalk (addSectionNav) */
 .section-nav { position: sticky; top: 0; z-index: 5; display: flex; gap: 6px; overflow-x: auto; flex-wrap: nowrap;
   margin: 0 -4px 10px; padding: 8px 4px; background: var(--bg); border-bottom: 1px solid var(--border); scrollbar-width: thin; }
