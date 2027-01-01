@@ -8,6 +8,7 @@ import { armyTotalsHtml } from "./armystats.js";
 import { buildListSnapshot, listBlock } from "./gamelist.js";
 import { armyPoints, POINTS_LIMIT, showExport, armyIssues, illegalMark } from "./armyexport.js";
 import { copyToMyArmies } from "./opponents.js";
+import { openPlayChooser } from "./planned.js";
 
 // Kijkversie van een leger (Luc, 29-11-2026): tik op een legerkaartje op het startscherm (of
 // "Bekijken" bij een recente tegenstander) en je ziet de lijst, de army rules en alle
@@ -57,7 +58,7 @@ export function renderArmyView(ctx) {
       ${vreemd ? `<button data-act="copy" title="Kopie bij je eigen legers zetten">${icon("copy")} Naar mijn legers</button>` : ""}
     </div>
   </div>`);
-  kop.querySelector('[data-act="play"]')?.addEventListener("click", () => navigate("companion", { armyId: army.id, tournamentRef: null }));
+  kop.querySelector('[data-act="play"]')?.addEventListener("click", () => openPlayChooser(army, { state, el, esc, navigate, saveData }));
   kop.querySelector('[data-act="copy"]')?.addEventListener("click", () => {
     const mijn = copyToMyArmies(state.data, army);
     saveData();

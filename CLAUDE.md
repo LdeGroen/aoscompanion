@@ -708,6 +708,20 @@ opent op dat archetype en heeft bovenaan chips om te wisselen (`openArmyNotes(fa
 `abilityview.js`, `factions.js`, `icons.js` en `css/styles.css` rechtstreeks uit deze repo (op de
 Pi via `/aos/…`): verander je daar exports of de `lang`-optie, check dan ook de site.
 
+## Geplande potjes (`js/planned.js`; Luc 01-01-2027)
+"Spelen" (home en kijkversie) opent `openPlayChooser`: **Nu beginnen** (of verder met `army.game`),
+**Potje inplannen** (datum, tegenstander, notitie; "Inplannen en voorbereiden" opent het meteen) en de
+geplande potjes van dat leger. Op home staat boven "Mijn legers" een blok **Geplande potjes** (op datum).
+- `data.plannedGames = [{id, armyId, date, opponentName, note, createdAt, game, done, removed}]`, in
+  `LIST_KEYS` (synct per potje). Een leger kan meerdere geplande potjes hebben naast zijn `army.game`.
+- Spelen via `state.tournamentRef = {kind: "planned", pid}`; companion gebruikt `plannedContext` als
+  game-host (`planned.game`), dus alles wat je voorbereidt (tegenstander, lijst, battleplan, tactics, een
+  ronde vooruitkijken) blijft bewaard. Verder gedraagt het zich als een los potje (archief zonder
+  toernooi-tag, terug naar home). `opponentName` wordt bij het eerste openen ingevuld.
+- Afgerond of verwijderd wordt **niet weggehaald** maar gemarkeerd (`closePlanned`: `done` na archiveren,
+  anders `removed`; `game` leeg), zodat een ander apparaat met een oude kopie het niet terugzet. Een link
+  naar een gesloten potje gaat naar home.
+
 ## Team games (`js/teamgames.js`, route `teamgames`)
 Derde spelmodus naast losse games en toernooien, knop **Team games** op home.
 `state.data.teamEvents = [{id, kind: "scrim"|"teamTournament", name, date (ISO), location,

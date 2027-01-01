@@ -19,6 +19,7 @@ import { renderArmyView } from "./armyview.js";
 import { illegalMark } from "./armyexport.js";
 import { renderOpponents, opponentEntries } from "./opponents.js";
 import { renderInspiration } from "./inspiration.js";
+import { openPlayChooser, plannedList, plannedCard, closePlanned } from "./planned.js";
 
 const app = document.getElementById("app");
 
@@ -117,7 +118,7 @@ export function saveData() {
 // je op je scherm hebt aangepast). Zonder die basis wonnen lokale kopieën altijd, en
 // draaide een apparaat met oude gegevens elke serverupdate van een leger terug —
 // zo verdwenen op 08-10-2026 de modelaantallen uit 6 legers.
-const LIST_KEYS = ["armies", "gameArchive", "tournaments", "teamEvents", "modelLibrary", "opponentArmies", "inspirationArmies"];
+const LIST_KEYS = ["armies", "gameArchive", "tournaments", "teamEvents", "modelLibrary", "opponentArmies", "inspirationArmies", "plannedGames"];
 let syncBase = null; // { [lijst]: Map(id → JSON) }
 function rememberBase(data) {
   syncBase = {};
@@ -287,6 +288,7 @@ function migrateUserData(data) {
   if (reconcileTeamEvents(data)) changed = true;
   if (repairTeamLists(data)) changed = true;
   for (const t of data.tournaments || []) for (const g of t.games || []) { fixList(g.game?.tactics); fixList(g.game?.enemyTactics); }
+  for (const p of data.plannedGames || []) { fixList(p.game?.tactics); fixList(p.game?.enemyTactics); }
   if (changed) saveData();
 }
 
@@ -507,6 +509,19 @@ function renderHome() {
   for (const b of andere.querySelectorAll("[data-go]")) b.addEventListener("click", () => navigate(b.dataset.go));
   app.appendChild(andere);
 
+  // Geplande potjes (planned.js): boven de legers, op datum.
+  const planned = plannedList(state.data).filter((p) => state.data.armies.some((a) => a.id === p.armyId));
+  if (planned.length) {
+    app.appendChild(el(`<h2>${icon("calendar", 18)} Geplande potjes</h2>`));
+    for (const p of planned) {
+      app.appendChild(plannedCard(p, {
+        data: state.data, el, esc, showArmy: true,
+        onOpen: (x) => navigate("companion", { armyId: x.armyId, tournamentRef: { kind: "planned", pid: x.id } }),
+        onRemove: (x) => { closePlanned(x, "removed"); saveData(); render(); },
+      }));
+    }
+  }
+
   app.appendChild(el(`<h2>Mijn legers</h2>`));
 
   if (!state.data.armies.length) {
@@ -535,7 +550,7 @@ function renderHome() {
     </div>`);
     // Tik op het kaartje zelf (niet op een knop) → kijkversie.
     card.addEventListener("click", (e) => { if (!e.target.closest("button")) navigate("armyview", { armyId: army.id, viewReturn: "home" }); });
-    card.querySelector('[data-act="play"]').addEventListener("click", () => navigate("companion", { armyId: army.id, tournamentRef: null }));
+    card.querySelector('[data-act="play"]').addEventListener("click", () => openPlayChooser(army, { state, el, esc, navigate, saveData }));
     card.querySelector('[data-act="edit"]').addEventListener("click", () => navigate("setup", { armyId: army.id }));
     card.querySelector('[data-act="fav"]').addEventListener("click", () => {
       if (army.favorite) delete army.favorite; else army.favorite = true;

@@ -14,6 +14,7 @@ import { buildListSnapshot } from "./gamelist.js";
 import { parseListText, resolveList, normName } from "./listimport.js";
 import { snapshotFromParsedList } from "./gamelist.js";
 import { abilityBodyHtml } from "./abilityview.js";
+import { plannedContext, closePlanned, dateLabel } from "./planned.js";
 
 // Companion mode: het spelen van een battle met je leger.
 export function renderCompanion(ctx) {
@@ -40,8 +41,12 @@ export function renderCompanion(ctx) {
   // Een teamgame (scrimdag of teamtoernooi, zie teamgames.js) werkt hetzelfde: de game
   // leeft op het slot. `tournament` is dan het team-event; `tgame` het slot.
   const tref = state.tournamentRef || null;
+  // Gepland potje (planned.js): de game leeft op het potje in `data.plannedGames`. Voor de
+  // rest gedraagt het zich als een los potje (archief zonder toernooi, terug naar home).
+  const planned = plannedContext(state.data, tref);
+  if (tref?.kind === "planned" && !planned) return navigate("home", { tournamentRef: null }, { replace: true });
   const team = teamGameContext(state.data, tref);
-  const tournament = team ? team.ev : tref ? (state.data.tournaments || []).find((t) => t.id === tref.tid) : null;
+  const tournament = team ? team.ev : tref && !planned ? (state.data.tournaments || []).find((t) => t.id === tref.tid) : null;
   const tgame = team ? team.slot : tournament ? (tournament.games || []).find((g) => g.id === tref.gid) : null;
   const isTournament = !!tgame;
   // Eén vaste lijst voor alle games: bij een (team)toernooi wel, bij een scrimdag niet
@@ -49,7 +54,9 @@ export function renderCompanion(ctx) {
   const fixedList = isTournament && !(team && team.ev.kind === "scrim");
   const host = tgame
     ? { get: () => tgame.game, set: (g) => { tgame.game = g; }, clear: () => { tgame.game = null; } }
-    : { get: () => army.game, set: (g) => { army.game = g; }, clear: () => { delete army.game; } };
+    : planned
+      ? { get: () => planned.game, set: (g) => { planned.game = g; }, clear: () => closePlanned(planned, planned.game?.archivedId ? "done" : "removed") }
+      : { get: () => army.game, set: (g) => { army.game = g; }, clear: () => { delete army.game; } };
   // Waar "terug"/"home" naartoe gaat: bij een toernooi- of teamgame terug naar dat scherm.
   const goBack = () => team
     ? navigate("teamgames", { teamOpenId: tournament.id, tournamentRef: null })
@@ -77,6 +84,7 @@ export function renderCompanion(ctx) {
       if (p?.list) opp.list = p.list;
       if (p?.listText) host.get().opponentListText = p.listText;
     }
+    if (planned?.opponentName) host.get().opponent.name = planned.opponentName;
     saveData();
   }
   const game = host.get();
@@ -792,6 +800,7 @@ export function renderCompanion(ctx) {
       <div>
         <span class="title">${esc(army.name)}</span>
         <div class="subtitle">${esc(subtitle)}</div>
+        ${planned ? `<div class="subtitle">${icon("calendar", 12)} Gepland: ${esc(dateLabel(planned.date))}${planned.note ? ` · ${esc(planned.note)}` : ""}</div>` : ""}
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
         ${(game.stage === "roundSetup" || game.stage === "turn") ? `<button class="small ${scoreMode ? "primary" : ""}" id="btn-mode">${icon(scoreMode ? "monitor" : "list")} ${scoreMode ? "Volledig" : "Score-modus"}</button>` : ""}
@@ -805,7 +814,7 @@ export function renderCompanion(ctx) {
     menus.wireButtons(bar);
     bar.querySelector("#btn-home").addEventListener("click", () => { saveData(); goBack(); });
     bar.querySelector("#btn-endgame").addEventListener("click", () => {
-      if (confirm("Spel beëindigen? De spelstatus wordt gewist.")) {
+      if (confirm(planned ? "Dit geplande potje stoppen? Het potje en alles wat je hebt voorbereid, worden gewist." : "Spel beëindigen? De spelstatus wordt gewist.")) {
         host.clear();
         saveData();
         goBack();
@@ -1164,7 +1173,7 @@ export function renderCompanion(ctx) {
         // renderCompanion maakt een verse game aan als army.game ontbreekt
         host.clear();
         saveData();
-        navigate("companion", { armyId: army.id });
+        navigate("companion", { armyId: army.id, tournamentRef: null });
       });
       app.appendChild(newGameBtn);
     }
@@ -1172,7 +1181,8 @@ export function renderCompanion(ctx) {
     const homeBtn = el(`<button class="${isTournament ? "primary " : ""}bigbtn">${icon("back")} ${team ? `Terug naar ${team.ev.kind === "scrim" ? "de scrimdag" : "het teamtoernooi"}` : isTournament ? "Terug naar het toernooi" : "Terug naar mijn legers"}</button>`);
     homeBtn.addEventListener("click", () => {
       // Normaal potje: army.game wissen zodat het leger vrij is voor een nieuw
-      // potje. Toernooi-game: de afgeronde game op het slot laten staan.
+      // potje (gepland potje: als afgerond markeren). Toernooi-game: de afgeronde
+      // game op het slot laten staan.
       if (!isTournament) host.clear();
       saveData();
       goBack();
