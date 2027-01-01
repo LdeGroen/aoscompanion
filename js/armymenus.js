@@ -10,6 +10,8 @@ import * as sharedb from "./sharedb.js";
 import { abilityBodyHtml } from "./abilityview.js";
 import { openArmyNotes } from "./armynotes.js";
 import { openRulesSearch } from "./rulesbrowser.js";
+import { listBlock } from "./gamelist.js";
+import { normName, canonUnitName } from "./listimport.js";
 
 // De naslag-menu's uit de topbar (battle tactics, spells, rules, enhancements, units,
 // regiments, tegenstander, battleplan, schade) — gedeeld door de speelmodus en de set-up,
@@ -521,31 +523,77 @@ export function createArmyMenus({ army, game = null, el, esc, saveData = () => {
       <h2>${esc(o.name || "Tegenstander")}</h2>
       ${o.faction ? `<p class="subtitle">${esc(o.faction)}${o.aor ? " — Army of Renown: " + esc(o.aor) : o.subfaction ? " — " + esc(o.subfaction) : ""}</p>` : ""}
       ${o.faction ? `<button class="small" data-notes>${icon("book")} Notities over ${esc(o.faction)}</button>` : ""}
+      <div class="chips" style="margin:10px 0 4px">
+        <button class="small" data-view="cards">${icon("list")} Kaartjes</button>
+        <button class="small" data-view="list">${icon("layers")} Lijst</button>
+      </div>
       <div data-list></div>
     </div>`);
     wrap.querySelector("[data-notes]")?.addEventListener("click", () => openArmyNotes(o.faction, { el, esc, archetype: o.archetype || undefined }));
     const list = wrap.querySelector("[data-list]");
     const models = o.models || [];
-    if (!models.length) {
-      list.appendChild(el(`<p class="empty">Geen models toegevoegd voor je tegenstander. Dat doe je in de battle set-up (bij een nieuw potje).</p>`));
-    }
-    for (const m of models) {
-      const row = el(`<div class="card-header clickable" style="padding:8px 0 6px">
-        <span><strong>${esc(m.name)}</strong>${m.type ? ` <span class="chip tag">${esc(m.type)}</span>` : ""}</span>
-        <span class="subtitle">Save ${esc(m.save)}${m.ward ? " · Ward " + esc(m.ward) : ""}</span>
-      </div>`);
-      row.addEventListener("click", () => openModal(buildModelPopupContent(m, { el, esc }), el));
-      list.appendChild(row);
-      const enhs = m.enhancements || [];
-      const enhWrap = el(`<div class="chips" style="padding:0 0 8px;border-bottom:1px dashed var(--border);margin-bottom:2px"></div>`);
-      for (const enh of enhs) {
-        const chip = el(`<span class="chip tag clickable">${icon("star")} ${esc(enh.name)}</span>`);
-        chip.addEventListener("click", () => openModal(enhDetail(enh), el));
-        enhWrap.appendChild(chip);
+    // Twee weergaven (Luc 01-01-2027), keuze onthouden per apparaat: de kaartjes (units met
+    // save en enhancements) of de lijst zoals hij geplakt is (regiments, punten, drops), met
+    // klikbare warscrolls. De rules staan in beide eronder.
+    let view = localStorage.getItem("aoscomp_opp_view") === "list" ? "list" : "cards";
+    const drawView = () => {
+      list.innerHTML = "";
+      for (const b of wrap.querySelectorAll("[data-view]")) b.classList.toggle("primary", b.dataset.view === view);
+      if (view === "list") drawListView(); else drawCardsView();
+    };
+    for (const b of wrap.querySelectorAll("[data-view]")) b.addEventListener("click", () => {
+      view = b.dataset.view;
+      localStorage.setItem("aoscomp_opp_view", view);
+      drawView();
+    });
+    // Eerst de kaartjes van dit potje (met enhancements), anders het kaartje uit de faction- of
+    // universal-database, zodat ook een niet toegevoegde unit of terrein klikbaar is.
+    let dbModels = [];
+    const findOppModel = (u) => {
+      const name = canonUnitName(u.name);
+      const pre = (s) => normName(String(s).split(",")[0]);
+      for (const pool of [models, dbModels]) {
+        const hit = pool.find((m) => normName(m.name) === normName(name)) || pool.find((m) => pre(m.name) === pre(name));
+        if (hit) return hit;
       }
-      if (enhs.length) list.appendChild(enhWrap);
-      else row.style.borderBottom = "1px dashed var(--border)";
+      return null;
+    };
+    if (o.faction && o.list) {
+      Promise.allSettled([sharedb.loadFactionDb(o.faction), sharedb.loadUniversalDb()]).then((rs) => {
+        dbModels = rs.flatMap((r) => (Array.isArray(r.value?.db?.models) ? r.value.db.models : []));
+        if (view === "list" && dbModels.length) drawView();
+      });
     }
+    const drawListView = () => {
+      if (!o.list) {
+        list.appendChild(el(`<p class="empty">Geen lijst van je tegenstander. Plak zijn lijst in de battle set-up (Lijst plakken), dan zie je hier de regiments en de punten.</p>`));
+        return;
+      }
+      list.appendChild(listBlock(o.list, { el, esc, findModel: findOppModel, onModel: (m) => openModal(buildModelPopupContent(m, { el, esc }), el) }));
+    };
+    const drawCardsView = () => {
+      if (!models.length) {
+        list.appendChild(el(`<p class="empty">Geen models toegevoegd voor je tegenstander. Dat doe je in de battle set-up (bij een nieuw potje).</p>`));
+      }
+      for (const m of models) {
+        const row = el(`<div class="card-header clickable" style="padding:8px 0 6px">
+          <span><strong>${esc(m.name)}</strong>${m.type ? ` <span class="chip tag">${esc(m.type)}</span>` : ""}</span>
+          <span class="subtitle">Save ${esc(m.save)}${m.ward ? " · Ward " + esc(m.ward) : ""}</span>
+        </div>`);
+        row.addEventListener("click", () => openModal(buildModelPopupContent(m, { el, esc }), el));
+        list.appendChild(row);
+        const enhs = m.enhancements || [];
+        const enhWrap = el(`<div class="chips" style="padding:0 0 8px;border-bottom:1px dashed var(--border);margin-bottom:2px"></div>`);
+        for (const enh of enhs) {
+          const chip = el(`<span class="chip tag clickable">${icon("star")} ${esc(enh.name)}</span>`);
+          chip.addEventListener("click", () => openModal(enhDetail(enh), el));
+          enhWrap.appendChild(chip);
+        }
+        if (enhs.length) list.appendChild(enhWrap);
+        else row.style.borderBottom = "1px dashed var(--border)";
+      }
+    };
+    drawView();
     const ruleCards = (target, title, rules) => {
       if (!rules?.length) return;
       target.appendChild(el(`<h3>${esc(title)}</h3>`));

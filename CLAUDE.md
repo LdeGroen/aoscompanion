@@ -913,6 +913,11 @@ met dit leger, dan staan die er wel. (Een toernooigame staat op het toernooi en 
   move-characteristic (tabel, hoogste eerst, Fly-chip, ✦ bij een enhancement) of de ranged/melee-
   profielen (`weaponTable` met `filterWeapons` + enhancements), met het aantal models. Klik = warscroll.
 
+- **Tegenstander-knop: Kaartjes | Lijst** (Luc 01-01-2027): `showOpponentMenu` wisselt tussen de kaartjes en
+  de geplakte lijst (`listBlock(o.list, {findModel, onModel})`: regiments, punten, drops) met klikbare
+  warscrolls: eerst `o.models` (met enhancements), anders de faction-/universal-database. De rules staan in
+  beide eronder. Keuze per apparaat in `aoscomp_opp_view`. Zonder geplakte lijst staat er een uitleg.
+
 ## Database: sectiebalk (Luc 31-12-2026)
 `addSectionNav(start)` in database.js zet boven de secties (elke `.card` met een h2: Models, de
 enhancement-categorieën, Lores, Faction rules, formations; ook in AoR- en GHB-weergave) een plakkende

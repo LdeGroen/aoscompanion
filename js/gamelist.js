@@ -169,7 +169,9 @@ export const hasChanges = (d) => !!(d && (d.added.length || d.removed.length || 
 // Zelfde indeling als "Lijst exporteren" in de set-up: per regiment, met de leider
 // bovenaan en de details eronder. Oudere momentopnames hebben nog geen `groups`;
 // die vallen terug op één platte lijst.
-export function listBlock(snap, { el, esc }) {
+// `findModel(u)` (optioneel): geeft het kaartje bij een lijstregel; die regel wordt dan klikbaar.
+// `onModel(m)` opent het (bijv. de warscroll-popup van een tegenstander-unit in een potje).
+export function listBlock(snap, { el, esc, findModel, onModel }) {
   const wrap = el(`<div class="listsnap"></div>`);
   if (!snap) {
     wrap.appendChild(el(`<p class="empty">Bij deze game is de lijst nog niet vastgelegd (van vóór die feature).</p>`));
@@ -185,11 +187,14 @@ export function listBlock(snap, { el, esc }) {
     if (u.reinforced) bits.push("Reinforced");
     for (const e of u.enhancements || []) if (/[a-z0-9]/i.test(e)) bits.push(e); // geen "--"-regels uit oude lijsten
     if (u.loadout) bits.push(u.loadout);
-    return el(`<div class="listsnap-row">
+    const m = findModel ? findModel(u) : null;
+    const row = el(`<div class="listsnap-row${m ? " clickable" : ""}">
       <span>${u.general ? icon("star") + " " : ""}${esc(u.name)}
         ${bits.length ? `<div class="subtitle">${bits.map(esc).join(" · ")}</div>` : ""}</span>
       <span class="listsnap-pts">${u.points || ""}</span>
     </div>`);
+    if (m && onModel) row.addEventListener("click", () => onModel(m));
+    return row;
   };
 
   if ((snap.groups || []).length) {
