@@ -19,6 +19,7 @@ import { renderArmyView } from "./armyview.js";
 import { illegalMark } from "./armyexport.js";
 import { renderOpponents, opponentEntries } from "./opponents.js";
 import { renderInspiration } from "./inspiration.js";
+import { liveRef, locate, mergeLive, mergeItemGames, sameGame, flatten, setPath } from "./livegame.js";
 import { openPlayChooser, plannedList, plannedCard, closePlanned } from "./planned.js";
 
 const app = document.getElementById("app");
@@ -128,14 +129,18 @@ function rememberBase(data) {
 }
 backend.setPushHandler((pushed) => rememberBase(pushed));
 
-function mergeLists(local, remote, base = null) {
+function mergeLists(local, remote, base = null, key = "") {
   const remoteById = new Map((remote || []).filter((x) => x && x.id).map((x) => [x.id, x]));
   let replaced = 0;
   const out = (local || []).map((item) => {
     const r = item && item.id ? remoteById.get(item.id) : null;
     const b = r && base ? base.get(item.id) : undefined;
     if (b === undefined) return item;
-    if (JSON.stringify(item) === b && JSON.stringify(r) !== b) { replaced++; return r; }
+    const rj = JSON.stringify(r);
+    if (rj === b) return item;
+    if (JSON.stringify(item) === b) { replaced++; return r; }
+    // Aan beide kanten veranderd: lokaal blijft, met de live-velden van de schaakklok erin.
+    if (key && mergeItemGames(key, item, r, JSON.parse(b))) replaced++;
     return item;
   });
   const have = new Set(out.map((x) => x && x.id).filter(Boolean));
@@ -173,7 +178,7 @@ function mergeRemoteData(remote) {
   if (!remote || !state.data) return false;
   let changed = false;
   for (const key of LIST_KEYS) {
-    const { list, replaced } = mergeLists(state.data[key], remote[key], syncBase?.[key]);
+    const { list, replaced } = mergeLists(state.data[key], remote[key], syncBase?.[key], key);
     if (replaced || list.length !== (state.data[key] || []).length) changed = true;
     state.data[key] = list;
   }
@@ -200,8 +205,68 @@ function mergeRemoteData(remote) {
 backend.setConflictHandler((remote) => {
   const changed = mergeRemoteData(remote);
   console.warn("Sync-conflict opgelost; serverdata samengevoegd.", { changed });
-  if (changed) render();
+  // Dit antwoord kwam op een push van ons: die wijziging staat nog niet op de server.
+  if (!changed && state.data) backend.pushData(state.data);
+  if (changed) renderInPlace();
 });
+
+// Opnieuw tekenen zonder de scrollpositie kwijt te raken (wijziging van een ander apparaat).
+function renderInPlace() {
+  const y = window.scrollY;
+  render();
+  window.scrollTo(0, y);
+}
+
+// ---------- Schaakklok (livegame.js) ----------
+// Zolang een potje open staat, halen we elke paar seconden de live-velden op die de schaakklok
+// aanpast en nemen we over wat daar veranderd is. Licht verzoek: alleen dit potje, niet alle data.
+const LIVE_MS = 2500;
+let liveSeen = { ref: "", version: null };
+let liveBusy = false;
+let liveRedraw = false; // overgenomen, maar nog niet getekend (er stond een invoerveld open)
+function redrawCompanion() {
+  const a = document.activeElement;
+  if (a && app.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.type !== "checkbox") { liveRedraw = true; return; }
+  liveRedraw = false;
+  state.redrawGame?.();
+}
+async function liveTick() {
+  if (state.screen !== "companion" || document.hidden || !state.user || !state.data || !backend.hasBackend() || !backend.getToken()) return;
+  if (liveRedraw) redrawCompanion();
+  if (liveBusy || backend.isPushing()) return;
+  if (backend.isDirty()) { backend.pushData(state.data); return; }
+  const ref = liveRef(state.armyId, state.tournamentRef);
+  if (liveSeen.ref !== ref) liveSeen = { ref, version: null };
+  const seq = backend.getPushSeq();
+  const userName = state.user.name;
+  liveBusy = true;
+  try {
+    const res = await backend.getLive(ref, liveSeen.version || backend.getBaseUpdatedAt());
+    // Intussen zelf iets gepusht, uitgelogd of een ander potje geopend: dit antwoord is verouderd.
+    if (res.unchanged || seq !== backend.getPushSeq() || state.user?.name !== userName || state.screen !== "companion"
+      || ref !== liveRef(state.armyId, state.tournamentRef)) return;
+    liveSeen.version = res.updatedAt;
+    const at = locate(ref);
+    const game = at.find((state.data[at.key] || []).find((x) => x?.id === at.id));
+    const baseMap = syncBase?.[at.key];
+    const baseItem = baseMap?.get(at.id) ? JSON.parse(baseMap.get(at.id)) : null;
+    const baseGame = at.find(baseItem);
+    if (!sameGame(game, res.live) || !sameGame(game, baseGame)) return;
+    const changed = mergeLive(game, res.live, baseGame);
+    // De live-stand van de server is nu de basis. Zit onze versie alleen live-patches achter,
+    // dan zijn we weer bij en hoeft de volgende push niet te botsen.
+    const next = flatten(res.live), old = flatten(baseGame);
+    for (const p of new Set([...Object.keys(next), ...Object.keys(old)])) setPath(baseGame, p, next[p]);
+    baseMap.set(at.id, JSON.stringify(baseItem));
+    if ((res.chain || []).includes(backend.getBaseUpdatedAt())) backend.markBase(res.updatedAt);
+    if (!changed.length) return;
+    store.saveUserData(state.user.name, state.data);
+    if (changed.some((p) => p !== "clock")) redrawCompanion();
+  } catch { /* geen netwerk of oude backend: volgende keer weer */ } finally {
+    liveBusy = false;
+  }
+}
+setInterval(liveTick, LIVE_MS);
 
 async function login(name, isAdmin) {
   state.user = { name, isAdmin };

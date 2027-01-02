@@ -15,6 +15,10 @@ import { parseListText, resolveList, normName } from "./listimport.js";
 import { snapshotFromParsedList } from "./gamelist.js";
 import { abilityBodyHtml } from "./abilityview.js";
 import { plannedContext, closePlanned, dateLabel } from "./planned.js";
+import { uid } from "./storage.js";
+import { liveRef } from "./livegame.js";
+
+const CLOCK_URL = "https://schaakklok.lucdegroen.nl/";
 
 // Companion mode: het spelen van een battle met je leger.
 export function renderCompanion(ctx) {
@@ -91,6 +95,7 @@ export function renderCompanion(ctx) {
 
   function newGame() {
     return {
+      id: uid(), // herkent een nieuw potje met hetzelfde leger (schaakklok, livegame.js)
       round: 1,
       stage: "battleSetup", // battleSetup | deployment | roundSetup | turn | gameOver
       firstTurn: "player", // wie heeft de eerste beurt deze ronde
@@ -805,6 +810,7 @@ export function renderCompanion(ctx) {
       <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
         ${(game.stage === "roundSetup" || game.stage === "turn") ? `<button class="small ${scoreMode ? "primary" : ""}" id="btn-mode">${icon(scoreMode ? "monitor" : "list")} ${scoreMode ? "Volledig" : "Score-modus"}</button>` : ""}
         ${menus.buttonsHtml()}
+        <button class="small" id="btn-clock">${icon("clock")} Schaakklok</button>
         <button class="small" id="btn-endgame">${icon("flag")} Einde spel</button>
         <button class="small" id="btn-home">${icon("back")} Legers</button>
       </div>
@@ -812,6 +818,8 @@ export function renderCompanion(ctx) {
     const modeBtn = bar.querySelector("#btn-mode");
     if (modeBtn) modeBtn.addEventListener("click", () => setScoreMode(!scoreMode));
     menus.wireButtons(bar);
+    // De klok opent meteen dit potje; score, CP en fury lopen in beide apps gelijk (livegame.js).
+    bar.querySelector("#btn-clock").addEventListener("click", () => window.open(`${CLOCK_URL}#${liveRef(army.id, tref)}`, "_blank", "noopener"));
     bar.querySelector("#btn-home").addEventListener("click", () => { saveData(); goBack(); });
     bar.querySelector("#btn-endgame").addEventListener("click", () => {
       if (confirm(planned ? "Dit geplande potje stoppen? Het potje en alles wat je hebt voorbereid, worden gewist." : "Spel beëindigen? De spelstatus wordt gewist.")) {
@@ -1716,5 +1724,7 @@ export function renderCompanion(ctx) {
     return row;
   }
 
+  // app.js tekent hiermee opnieuw als de schaakklok iets in dit potje veranderde.
+  state.redrawGame = () => rerender();
   rerender();
 }

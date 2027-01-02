@@ -53,6 +53,8 @@ export function logout() {
   // Nog lopende (debounced) sync annuleren, anders kan die data van de
   // vorige gebruiker onder het token van de volgende gebruiker pushen.
   clearTimeout(pushTimer);
+  pushTimer = null;
+  dirty = false;
   localStorage.removeItem(TOKEN_KEY);
 }
 
@@ -80,14 +82,24 @@ export async function fetchData() {
 // Het token wordt bij het inplannen vastgelegd, zodat een late push nooit
 // onder het token van een inmiddels andere ingelogde gebruiker belandt.
 let pushTimer = null;
+let inFlight = 0;    // pushes die nu onderweg zijn
+let pushSeq = 0;     // telt elke (geplande) push: een live-antwoord van vóór een push is verouderd
+let dirty = false;   // laatste push mislukt (geen netwerk): er staat hier nog iets dat niet op de server is
+export const isPushing = () => !!pushTimer || inFlight > 0;
+export const getPushSeq = () => pushSeq;
+export const isDirty = () => dirty;
 export function pushData(data) {
   clearTimeout(pushTimer);
+  pushSeq++;
   const snapshot = JSON.stringify(data);
   const token = getToken();
   pushTimer = setTimeout(async () => {
+    pushTimer = null;
+    inFlight++;
     try {
       const res = await call("setData", { app: APP_KEY, data: JSON.parse(snapshot), baseUpdatedAt }, true, token);
       baseUpdatedAt = res.updatedAt || baseUpdatedAt;
+      dirty = false;
       if (onPushed) onPushed(JSON.parse(snapshot));
     } catch (e) {
       if (e.status === 409 && e.payload?.conflict) {
@@ -97,9 +109,17 @@ export function pushData(data) {
         else console.warn("Sync-conflict: serverdata is nieuwer, lokale wijziging niet gepusht.");
         return;
       }
+      dirty = !e.status; // alleen bij een netwerkfout later opnieuw proberen
       console.warn("Sync naar backend mislukt (lokaal wel opgeslagen):", e.message);
+    } finally {
+      inFlight--;
     }
   }, 800);
+}
+
+// Live velden van één potje (schaakklok, zie livegame.js). `since` = versie die we al hebben.
+export function getLive(ref, since) {
+  return call("getLive", { ref, since });
 }
 
 // Gedeelde data (de faction-database): voor alle accounts toegankelijk.

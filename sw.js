@@ -48,6 +48,7 @@ const SHELL = [
   "js/armyexport.js",
   "js/armyview.js",
   "js/planned.js",
+  "js/livegame.js",
   "js/dbupdates.js",
   "js/opponents.js",
   "js/rulesbrowser.js",

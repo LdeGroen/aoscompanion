@@ -722,6 +722,18 @@ geplande potjes van dat leger. Op home staat boven "Mijn legers" een blok **Gepl
   anders `removed`; `game` leeg), zodat een ander apparaat met een oude kopie het niet terugzet. Een link
   naar een gesloten potje gaat naar home.
 
+## Schaakklok en live samenspelen (`js/livegame.js`; Luc 02-01-2027)
+Aparte PWA https://schaakklok.lucdegroen.nl (`C:\Users\lucde\schaakklok`, eigen CLAUDE.md): klok per speler, score
+per ronde, CP en fury/rage in hetzelfde potje. Knop **Schaakklok** in de companion-topbar opent hem met `#<ref>`.
+- Opslag: de klok schrijft via appsync `patchLive` losse velden in het potje in onze eigen userdata-blob; de
+  kloktijden staan in `game.clock`. Refs: `army:` · `planned:` · `tournament:<tid>:<gid>` · `team:<eid>:<gid>`.
+- `liveTick` (app.js) haalt op het companion-scherm elke 2,5 s `getLive` op en tekent opnieuw via
+  `state.redrawGame` (niet tijdens een push, en uitgesteld zolang een invoerveld focus heeft).
+- Wijzigen beide kanten tegelijk, dan voegt `mergeLive` het potje **per veld** samen (driewegvergelijking met
+  `syncBase`; ronde/stage/beurt/phase gaan als één geheel), ook bij een 409. Alleen bij hetzelfde `game.id`.
+- Hernoem je velden van `game` (scores, tactics, cp, fury, underdog…), pas dan ook `live.mjs` in appsync en de
+  schaakklok aan. Ook de puntentelling staat daar nog eens (`clock.js`).
+
 ## Team games (`js/teamgames.js`, route `teamgames`)
 Derde spelmodus naast losse games en toernooien, knop **Team games** op home.
 `state.data.teamEvents = [{id, kind: "scrim"|"teamTournament", name, date (ISO), location,
