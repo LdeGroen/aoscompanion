@@ -731,6 +731,9 @@ per ronde, CP en fury/rage in hetzelfde potje. Knop **Schaakklok** in de compani
   `state.redrawGame` (niet tijdens een push, en uitgesteld zolang een invoerveld focus heeft).
 - Wijzigen beide kanten tegelijk, dan voegt `mergeLive` het potje **per veld** samen (driewegvergelijking met
   `syncBase`; ronde/stage/beurt/phase gaan als één geheel), ook bij een 409. Alleen bij hetzelfde `game.id`.
+- **Archief**: bij game-over zet `renderGameOver` de klok stil (`stoppedClock`) en komt `rec.clock = {total, used}`
+  (ms per speler, `clockRecord`) in het record. Getoond in scoreblad, tekst- en afbeeldingexport en als chip op
+  de archiefkaart. Zonder gebruikte klok is `rec.clock` null.
 - Hernoem je velden van `game` (scores, tactics, cp, fury, underdog…), pas dan ook `live.mjs` in appsync en de
   schaakklok aan. Ook de puntentelling staat daar nog eens (`clock.js`).
 

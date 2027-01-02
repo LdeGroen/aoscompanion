@@ -242,6 +242,7 @@ async function liveTick() {
   liveBusy = true;
   try {
     const res = await backend.getLive(ref, liveSeen.version || backend.getBaseUpdatedAt());
+    if (res.serverNow) state.serverOffset = res.serverNow - Date.now(); // voor de schaakklok bij het archiveren
     // Intussen zelf iets gepusht, uitgelogd of een ander potje geopend: dit antwoord is verouderd.
     if (res.unchanged || seq !== backend.getPushSeq() || state.user?.name !== userName || state.screen !== "companion"
       || ref !== liveRef(state.armyId, state.tournamentRef)) return;
@@ -261,7 +262,7 @@ async function liveTick() {
     if ((res.chain || []).includes(backend.getBaseUpdatedAt())) backend.markBase(res.updatedAt);
     if (!changed.length) return;
     store.saveUserData(state.user.name, state.data);
-    if (changed.some((p) => p !== "clock")) redrawCompanion();
+    if (game.stage === "gameOver" || changed.some((p) => p !== "clock")) redrawCompanion();
   } catch { /* geen netwerk of oude backend: volgende keer weer */ } finally {
     liveBusy = false;
   }

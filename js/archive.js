@@ -1,4 +1,4 @@
-import { buildScoreSummary, buildExportButtons, resultLabel, recomputeTotals } from "./scorecard.js";
+import { buildScoreSummary, buildExportButtons, resultLabel, recomputeTotals, fmtClock } from "./scorecard.js";
 import { icon } from "./icons.js";
 import { listBlock, diffBlock, diffLists, hasChanges, buildListSnapshot, snapshotFromParsedList } from "./gamelist.js";
 import { parseListText } from "./listimport.js";
@@ -495,6 +495,7 @@ export function renderArchive(ctx) {
         const k = kindOf(rec);
         chips.unshift(`<span class="chip kind-${k.kind}">${icon(k.icon)} ${esc(k.kind === "casual" ? k.label : `${k.label}: ${k.name}`)}</span>`);
         if (rec.source === "tabletopbattles") chips.push(`<span class="chip">Tabletop Battles</span>`);
+        if (rec.clock) chips.push(`<span class="chip">${icon("clock")} ${fmtClock(rec.clock.used.player)} – ${fmtClock(rec.clock.used.enemy)}</span>`);
         return chips.length ? `<div class="chips">${chips.join("")}</div>` : "";
       })()}
     </div>`);

@@ -6,7 +6,7 @@ import { filterWeapons } from "./weaponoptions.js";
 import * as sharedb from "./sharedb.js";
 import { loadRulesIndex } from "./rulesarchive.js";
 import { loadGamedata, scoringOptionsFor, calcScores, TACTIC_STEP_POINTS } from "./battleplans.js";
-import { buildGameRecord, buildScoreSummary, buildExportButtons } from "./scorecard.js";
+import { buildGameRecord, clockRecord, stoppedClock, buildScoreSummary, buildExportButtons } from "./scorecard.js";
 import { createArmyMenus } from "./armymenus.js";
 import { teamGameContext } from "./teamgames.js";
 import { openArmyNotes, loadArmyNotes, GENERAL } from "./armynotes.js";
@@ -1141,6 +1141,8 @@ export function renderCompanion(ctx) {
       state.data.gameArchive = state.data.gameArchive || [];
       let rec = state.data.gameArchive.find((x) => x.id === game.archivedId);
       if (!rec) {
+        // De schaakklok stopt als het potje klaar is; de verbruikte tijd gaat mee naar het archief.
+        if (game.clock) game.clock = stoppedClock(game.clock, Date.now() + (state.serverOffset || 0)) || game.clock;
         rec = buildGameRecord(army, game, state.user.name);
         if (team) {
           rec.teamEventId = tournament.id;
@@ -1164,6 +1166,10 @@ export function renderCompanion(ctx) {
         game.archivedId = rec.id;
         if (isTournament) { tgame.done = true; tgame.archivedId = rec.id; }
         saveData();
+      } else {
+        // Een klok zonder netwerk levert zijn laatste stand soms pas na afloop aan.
+        const clock = clockRecord(game.clock);
+        if (clock && JSON.stringify(clock) !== JSON.stringify(rec.clock)) { rec.clock = clock; saveData(); }
       }
       app.appendChild(buildScoreSummary(rec, { el, esc }));
       app.appendChild(buildExportButtons(rec, { el }));

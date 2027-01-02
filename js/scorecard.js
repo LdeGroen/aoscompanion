@@ -11,6 +11,27 @@ import { openModal } from "./modelview.js";
 
 const ROUNDS = [1, 2, 3, 4, 5];
 
+// ---------- Schaakklok ----------
+// game.clock komt van de schaakklok (schaakklok.lucdegroen.nl): `left` = resterende ms op tijdstip `at`
+// (servertijd), `running` = wiens klok loopt. Zet hem stil op `now`; null als hij niet gebruikt is.
+export function stoppedClock(clock, now = Date.now()) {
+  if (!clock?.started || !clock.left || !clock.total) return null;
+  if (!clock.running) return clock;
+  const left = { ...clock.left, [clock.running]: clock.left[clock.running] - Math.max(0, now - clock.at) };
+  return { ...clock, left, at: now, last: clock.running, running: null, prev: null };
+}
+// Wat het archief bewaart: speeltijd en verbruikte tijd per speler, in ms.
+export function clockRecord(clock) {
+  if (!clock?.started || clock.running) return null;
+  const used = (s) => Math.max(0, Math.round(clock.total[s] - clock.left[s]));
+  return { total: { player: clock.total.player, enemy: clock.total.enemy }, used: { player: used("player"), enemy: used("enemy") } };
+}
+export function fmtClock(ms) {
+  const s = Math.round((Number(ms) || 0) / 1000);
+  return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
+const clockLabel = (rec, side) => `Tijd gebruikt (van ${fmtClock(rec.clock.total[side])})`;
+
 export function buildGameRecord(army, game, playerName) {
   const s = calcScores(game);
   return {
@@ -49,6 +70,7 @@ export function buildGameRecord(army, game, playerName) {
       ? { label: game.battleplan.scoring.endBonus.label, points: game.battleplan.scoring.endBonus.points, owner: game.endBonusOwner || "" }
       : null,
     totals: { player: s.player.total, enemy: s.enemy.total },
+    clock: clockRecord(game.clock),
   };
 }
 
@@ -169,6 +191,9 @@ function sideBlock(rec, side, { el, esc }) {
   if (rec.endBonus && rec.endBonus.owner === side) {
     rows.appendChild(el(`<tr><td class="lbl">${esc(rec.endBonus.label)}</td><td class="cell" colspan="5"></td><td class="tot">+${rec.endBonus.points}</td></tr>`));
   }
+  if (rec.clock) {
+    rows.appendChild(el(`<tr><td class="lbl">${clockLabel(rec, side)}</td><td class="cell" colspan="5"></td><td class="tot">${fmtClock(rec.clock.used[side])}</td></tr>`));
+  }
   rows.appendChild(el(`<tr><td class="lbl"><strong>Totaal</strong></td><td class="cell" colspan="5"></td><td class="tot"><strong>${rec.totals[side]}</strong></td></tr>`));
   return block;
 }
@@ -194,6 +219,7 @@ export function recordAsText(rec) {
     }
     if (rec.liferoot) lines.push(`  Liferoot points: ${rec.liferoot[side] || 0}`);
     if (rec.endBonus && rec.endBonus.owner === side) lines.push(`  ${rec.endBonus.label}: +${rec.endBonus.points}`);
+    if (rec.clock) lines.push(`  ${clockLabel(rec, side)}: ${fmtClock(rec.clock.used[side])}`);
     lines.push(`  Totaal: ${rec.totals[side]}`);
     lines.push("");
   }
@@ -205,8 +231,8 @@ export function recordAsText(rec) {
 export function drawScoreImage(rec) {
   const W = 640;
   const rowH = 30;
-  const playerRows = 3 + tacticsFor(rec, "player").length + extraRows(rec, "player").length + (rec.liferoot ? 1 : 0) + (rec.endBonus?.owner === "player" ? 1 : 0) + 1;
-  const enemyRows = 3 + tacticsFor(rec, "enemy").length + extraRows(rec, "enemy").length + (rec.liferoot ? 1 : 0) + (rec.endBonus?.owner === "enemy" ? 1 : 0) + 1;
+  const playerRows = 3 + tacticsFor(rec, "player").length + extraRows(rec, "player").length + (rec.liferoot ? 1 : 0) + (rec.endBonus?.owner === "player" ? 1 : 0) + (rec.clock ? 1 : 0) + 1;
+  const enemyRows = 3 + tacticsFor(rec, "enemy").length + extraRows(rec, "enemy").length + (rec.liferoot ? 1 : 0) + (rec.endBonus?.owner === "enemy" ? 1 : 0) + (rec.clock ? 1 : 0) + 1;
   const H = 170 + (playerRows + enemyRows) * rowH + 2 * 46 + 40;
   const canvas = document.createElement("canvas");
   canvas.width = W; canvas.height = H;
@@ -271,6 +297,7 @@ export function drawScoreImage(rec) {
     for (const x of extraRows(rec, side)) drawRow(x.label, x.cells, x.total);
     if (rec.liferoot) drawRow("Liferoot points", [rec.liferoot[side] || 0, "", "", "", ""], "");
     if (rec.endBonus?.owner === side) drawRow(rec.endBonus.label, ["", "", "", "", ""], `+${rec.endBonus.points}`);
+    if (rec.clock) drawRow(clockLabel(rec, side), ["", "", "", "", ""], fmtClock(rec.clock.used[side]));
     drawRow("Totaal", ["", "", "", "", ""], rec.totals[side], true);
     y += 6;
   };
